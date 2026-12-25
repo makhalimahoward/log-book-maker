@@ -1,6 +1,6 @@
 // =====================================================================
 //  Log Book Maker
-//  © 2026 Howard Makhalima — howardmakhalima.pages.dev
+//  © 2026 Howard Makhalima — howardmakhalima.com
 //  Licensed under MIT. Attribution required.
 // =====================================================================
 
