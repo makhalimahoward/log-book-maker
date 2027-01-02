@@ -1,0 +1,121 @@
+/* =====================================================================
+   LOG BOOK MAKER  |  book.css
+   The A4 pages, on screen and on paper. Always black on white, in both themes.
+   794px is the width of A4 on screen, 1123px is its height.
+   ===================================================================== */
+
+/* ========== 1. PAGES ========== */
+.desk {
+    --margin: 60px;
+    display: grid;
+    justify-items: center;
+    gap: 22px;
+    border-radius: 14px;
+
+    &[data-font="arial"] { --page-font: Arial, Helvetica, sans-serif; }
+    &[data-font="courier"] { --page-font: "Courier New", Courier, monospace; }
+}
+
+.sheet {
+    zoom: var(--zoom, 1);
+    width: 794px;
+    min-height: 1123px;
+    padding: 0 var(--margin, 60px);
+    background: #fff;
+    box-shadow: 0 0 0 1px #12234a14, 0 20px 40px -28px #12234a80;
+    color: #000;
+    font: 14px/1.45 var(--page-font, "Times New Roman", Tinos, "Liberation Serif", Times, serif);
+    color-scheme: light;
+}
+
+/* ========== 2. WEEK TABLE ========== */
+.week-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+
+    .col-date { width: 13%; }
+    .col-work { width: 44%; }
+
+    th, td { padding: 8px 10px; border: 1px solid #000; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    .gap td { height: var(--margin, 60px); padding: 0; border: 0; }
+    .week-row th { border-width: 1.5px 1.5px 1px; font-size: 15px; }
+    .week-row span + span { float: right; font-weight: 400; font-size: 13px; line-height: 1.65; }
+    .c-date { padding-inline: 8px; font-weight: 700; font-size: 13px; overflow-wrap: normal; }
+    .c-who { margin-bottom: 3px; font-style: italic; }
+    .sign-row td { padding: 0; border: 0; }
+    .c-blank td { height: 90px; }
+
+    ul { padding-left: 17px; list-style: disc; }
+    ul.ticks { padding-left: 20px; list-style: none; }
+    ul.ticks li::before { content: "\2713"; float: left; margin-left: -19px; font-family: "Segoe UI Symbol", "DejaVu Sans", sans-serif; font-size: .9em; }
+}
+
+.c-edit {
+    border-radius: 3px;
+    outline: 0;
+    transition: background .2s;
+
+    &:hover { background: #4f86ff14; }
+    &:focus { background: #4f86ff1f; box-shadow: 0 0 0 4px #4f86ff1f; }
+}
+
+.signs {
+    display: grid;
+    grid-template-columns: 1fr 1fr .6fr;
+    gap: 34px;
+    padding: 70px 0 0;
+
+    div { padding-top: 6px; border-top: 1px solid #000; font-size: 13px; }
+}
+
+/* ========== 3. COVER ========== */
+.cover {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 80px 90px;
+    text-align: center;
+    font-size: 17px;
+
+    img { display: block; max-width: 100%; margin: 0 auto 18px; object-fit: contain; }
+    .cover-uni { font-weight: 700; font-size: 21px; }
+    .cover-blank { display: grid; place-items: center; width: 150px; height: 150px; margin: 0 auto 18px; padding: 20px; border: 1.5px dashed #9aa4bd; border-radius: 12px; color: #5C6681; font-size: 14px; }
+    h2 { font: 700 30px/1.25 inherit; font-family: inherit; letter-spacing: 0; text-transform: uppercase; }
+    .cover-bottom img { max-height: 90px; margin-block: 12px; }
+    .cover-company { font-weight: 700; font-size: 21px; }
+}
+
+.cover-table {
+    width: 100%;
+    border-collapse: collapse;
+
+    th, td { padding: 7px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    th { width: 38%; font-weight: 700; }
+}
+
+/* ========== 4. PAPER ========== */
+@page { size: A4; margin: 0; }
+
+@media print {
+    .no-print, .toast, dialog, #view-entries, #view-details { display: none !important; }
+
+    html, body { height: auto; background: #fff !important; }
+    .shell, .panel, #view-book, .desk { display: block !important; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: none; animation: none; }
+
+    .sheet {
+        zoom: 1;
+        width: 210mm;
+        min-height: 0;
+        box-shadow: none;
+        break-after: page;
+
+        &:last-child { break-after: auto; }
+    }
+
+    .cover { height: 296mm; }
+    .week-table tbody tr { break-inside: avoid; }
+    .week-table .ending { break-inside: avoid; }
+    .c-edit { background: none !important; box-shadow: none !important; }
+}

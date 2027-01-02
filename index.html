@@ -1,413 +1,214 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Log Book Maker — Industrial Attachment Workspace</title>
-    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap"
-        rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Log Book Maker | Industrial attachment log book</title>
+    <meta name="description" content="Write your industrial attachment log book week by week, then print it on A4 ready to hand in. Free, no account, works offline.">
+    <meta name="theme-color" content="#F5F6FA">
+    <meta property="og:title" content="Log Book Maker">
+    <meta property="og:description" content="Write your attachment log book week by week, then print it ready to hand in.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://log-book-maker.pages.dev/">
+    <meta property="og:image" content="https://log-book-maker.pages.dev/assets/images/share.png">
+    <link rel="icon" href="assets/images/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="assets/images/icon-192.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="assets/css/neu.css">
     <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/book.css">
+    <script>
+        /* Set the theme before anything is drawn, so the page never flashes the wrong colour */
+        try { document.documentElement.dataset.theme = localStorage.getItem("hm_theme") === "dark" ? "dark" : "light"; if (sessionStorage.getItem("lbm_seen")) document.documentElement.classList.add("seen"); } catch (e) { }
+    </script>
 </head>
 
-<body>
+<body data-view="entries">
 
-    <header class="app-header">
-        <div class="header-brand">
-            <div class="app-logo-icon">
-                <i class="ri-article-line"></i>
-            </div>
-            <div class="header-title-group">
-                <h1 class="header-title">Log Book Maker</h1>
-                <p class="header-subtitle">Industrial Attachment Workspace</p>
-            </div>
+    <!-- ===== LOADING ===== -->
+    <div class="intro no-print" id="intro" aria-hidden="true">
+        <div class="intro-logo">
+            <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><g class="mark-page" stroke-linejoin="round" stroke-width="5"><path class="m-left" d="M36 90V54L9 36V72Z"/><g class="m-turn"><path class="m-right" d="M36 90V54L86 9V45Z"/><path class="m-lines" d="M46 57L76 30M46 69L76 42" fill="none" stroke-width="3.4" stroke-linecap="round"/></g></g></svg>
+            <p class="wordmark"><span>Log</span> <span>Book</span> <span>Maker</span></p>
         </div>
-        <div class="header-controls">
-            <div class="tab-switcher">
-                <button id="tab-generator" class="tab-btn active">
-                    <i class="ri-dashboard-3-line"></i><span>Dashboard</span>
-                </button>
-                <button id="tab-preview" class="tab-btn">
-                    <i class="ri-profile-line"></i><span>Logbook View</span>
-                </button>
+    </div>
+
+    <!-- ===== MENU: a rail on laptops, a bar on phones ===== -->
+    <nav class="rail neu neu-glass no-print" aria-label="Main">
+        <a class="rail-logo" href="#entries" aria-label="Log Book Maker, entries"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><g class="mark-page" stroke-linejoin="round" stroke-width="5"><path class="m-left" d="M36 90V54L9 36V72Z"/><g class="m-turn"><path class="m-right" d="M36 90V54L86 9V45Z"/><path class="m-lines" d="M46 57L76 30M46 69L76 42" fill="none" stroke-width="3.4" stroke-linecap="round"/></g></g></svg></a>
+        <a class="rail-btn" href="#entries" data-go="entries"><i class="ri-quill-pen-line"></i><span>Entries</span></a>
+        <a class="rail-btn" href="#book" data-go="book"><i class="ri-book-open-line"></i><span>Log book</span></a>
+        <button class="rail-new" data-act="new" aria-label="New entry"><i class="ri-add-line"></i></button>
+        <a class="rail-btn" href="#details" data-go="details"><i class="ri-id-card-line"></i><span>Details</span></a>
+        <button class="rail-btn" data-act="export"><i class="ri-share-forward-line"></i><span>Export</span></button>
+    </nav>
+
+    <div class="shell">
+
+        <!-- ===== BANNER ===== -->
+        <header class="banner no-print">
+            <div class="banner-top">
+                <p class="wordmark"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><g class="mark-page" stroke-linejoin="round" stroke-width="5"><path class="m-left" d="M36 90V54L9 36V72Z"/><g class="m-turn"><path class="m-right" d="M36 90V54L86 9V45Z"/><path class="m-lines" d="M46 57L76 30M46 69L76 42" fill="none" stroke-width="3.4" stroke-linecap="round"/></g></g></svg><span>Log Book <b>Maker</b></span></p>
+                <button class="banner-icon" data-act="theme" aria-label="Switch between light and dark"><i class="ri-moon-line"></i></button>
             </div>
-            <button id="btn-theme-toggle" class="theme-toggle-btn" title="Toggle theme">
-                <i class="ri-moon-fill" id="theme-icon"></i>
-            </button>
-        </div>
-    </header>
-
-    <main class="app-main">
-
-        <!-- ===== DASHBOARD VIEW ===== -->
-        <div id="view-generator" class="view-panel view-dashboard">
-
-            <!-- Sidebar -->
-            <aside class="app-sidebar">
-
-                <div class="sidebar-section">
-                    <label class="sidebar-label"><i class="ri-search-2-line"></i> Search</label>
-                    <div class="search-wrap">
-                        <i class="ri-search-2-line search-icon"></i>
-                        <input type="text" id="searchInput" placeholder="Tasks, clients, dates..." class="search-input">
-                    </div>
+            <div class="banner-main">
+                <div class="banner-say">
+                    <h1 id="hero-title"></h1>
+                    <p id="hero-sub"></p>
                 </div>
+                <dl class="stats" id="stats"></dl>
+            </div>
+            <div class="weeks" id="weeks" role="group" aria-label="Pick a week"></div>
+        </header>
 
-                <div class="sidebar-section">
-                    <label class="sidebar-label"><i class="ri-calendar-line"></i> Filter by Week</label>
-                    <div class="week-filter-wrap">
-                        <button id="week-filter-btn" class="week-filter-trigger">
-                            <i class="ri-calendar-event-line"></i>
-                            <span id="week-filter-label">All Weeks</span>
-                            <i class="ri-arrow-down-s-line week-filter-arrow"></i>
-                        </button>
-                        <div id="week-filter-popover" class="week-filter-popover hidden">
-                            <div class="week-filter-list" id="week-filter-list"></div>
-                        </div>
-                    </div>
-                    <select id="weekFilter" style="display:none;">
-                        <option value="ALL">All Weeks</option>
-                    </select>
+        <main class="panel">
+
+            <!-- ===== ENTRIES ===== -->
+            <section class="view" id="view-entries" aria-label="Entries">
+                <div class="demo-note" id="demo-note" hidden>
+                    <i class="ri-flask-line"></i>
+                    <p><b>This is a demo.</b> Alex and every client here are made up. Look around, then start your own.</p>
+                    <button class="btn btn-blue" data-act="fresh">Start my log book</button>
                 </div>
-
-                <div class="sidebar-section">
-                    <label class="sidebar-label"><i class="ri-user-settings-line"></i> Role</label>
-                    <div class="role-pills">
-                        <button class="role-filter-btn active" data-role="ALL">
-                            <span class="role-dot dot-all"></span>All
-                            <span class="count-all role-count">0</span>
-                        </button>
-                        <button class="role-filter-btn" data-role="TECH">
-                            <span class="role-dot dot-tech"></span>Technical
-                            <span class="count-tech role-count">0</span>
-                        </button>
-                        <button class="role-filter-btn" data-role="SUPER">
-                            <span class="role-dot dot-super"></span>Supervision
-                            <span class="count-super role-count">0</span>
-                        </button>
-                        <button class="role-filter-btn" data-role="PM">
-                            <span class="role-dot dot-pm"></span>Product
-                            <span class="count-pm role-count">0</span>
-                        </button>
-                    </div>
+                <div class="tools">
+                    <label class="search"><i class="ri-search-line"></i><input type="search" id="search" placeholder="Search your entries" aria-label="Search your entries"></label>
+                    <div class="chips" id="chips" role="group" aria-label="Filter by role"></div>
+                    <button class="btn btn-blue tools-new" data-act="new"><i class="ri-add-line"></i>New entry</button>
                 </div>
+                <div id="list" class="list"></div>
+            </section>
 
-                <div class="sidebar-actions">
-                    <button id="btn-show-add" class="action-btn action-primary">
-                        <i class="ri-add-circle-line"></i><span>New Entry</span>
-                    </button>
-                    <button id="btn-download-csv" class="action-btn action-success">
-                        <i class="ri-file-excel-2-fill"></i><span>Export Spreadsheet</span>
-                    </button>
-                    <button id="btn-copy-table" class="action-btn action-ghost">
-                        <i id="icon-copy" class="ri-clipboard-line"></i><span id="text-copy">Copy Records</span>
-                    </button>
-                    <button id="btn-copy-docs" class="action-btn action-docs">
-                        <i class="ri-file-word-line"></i><span>Copy for Docs</span>
-                    </button>
-                    <button id="btn-reset-data" class="action-btn action-danger-ghost">
-                        <i class="ri-restart-line"></i><span>Restore Dataset</span>
-                    </button>
-                </div>
-
-            </aside>
-
-            <!-- Main scroll area -->
-            <div class="logs-scroll-area" id="logs-container-scroll">
-
-                <div class="status-bar">
-                    <div class="status-bar-left">
-                        <span class="status-pulse"></span>
-                        <div>
-                            <span class="status-title">Auto-Save Active</span>
-                            <p class="status-sub">Changes sync to local storage instantly</p>
-                        </div>
+            <!-- ===== LOG BOOK ===== -->
+            <section class="view" id="view-book" aria-label="Log book" hidden>
+                <div class="tools book-tools no-print">
+                    <label class="pick"><span>Show</span><select id="book-week"></select></label>
+                    <label class="pick"><span>Font</span><select id="opt-font">
+                            <option value="times">Times New Roman</option>
+                            <option value="arial">Arial</option>
+                            <option value="courier">Courier</option>
+                        </select></label>
+                    <label class="pick"><span>Signatures</span><select id="opt-signature">
+                            <option value="last">Last page</option>
+                            <option value="every">Every week</option>
+                            <option value="none">None</option>
+                        </select></label>
+                    <label class="pick pick-range"><span>Margin</span><input type="range" id="opt-margin" min="40" max="100" step="2"></label>
+                    <label class="switch"><input type="checkbox" id="opt-empty"><i></i><span>Empty weeks</span></label>
+                    <div class="format" role="group" aria-label="Text style">
+                        <button data-format="bold" aria-label="Bold"><i class="ri-bold"></i></button>
+                        <button data-format="italic" aria-label="Italic"><i class="ri-italic"></i></button>
+                        <button data-format="underline" aria-label="Underline"><i class="ri-underline"></i></button>
                     </div>
-                    <span class="status-badge">ONLINE</span>
+                    <button class="btn btn-blue" data-act="print"><i class="ri-printer-line"></i>Print or save PDF</button>
                 </div>
+                <p class="hint no-print"><i class="ri-edit-line"></i>Click or tap an entry on a page to change it. It saves by itself.</p>
+                <div class="desk" id="desk"></div>
+            </section>
 
-                <!-- ADD / EDIT FORM -->
-                <div id="add-form-container" class="add-form-container is-hidden">
-
-                    <div class="form-header">
-                        <h3 class="form-title-label">
-                            <i class="ri-edit-circle-line"></i>
-                            <span id="form-title">Create Custom Log Entry</span>
-                        </h3>
-                        <button id="btn-cancel-add" class="form-discard-btn">Discard</button>
-                    </div>
-                    <form id="log-form" class="log-form">
-                        <input type="hidden" id="edit-id">
-                        <div class="form-grid-3">
-                            <div class="form-field">
-                                <label class="form-label">Date</label>
-                                <input type="text" id="input-date" placeholder="DD/MM/YYYY" required class="form-input">
-                            </div>
-                            <div class="form-field">
-                                <label class="form-label">Client Enterprise</label>
-                                <input type="text" id="input-client" placeholder="e.g. WearGuard" required
-                                    class="form-input">
-                            </div>
-                            <!-- REPLACE this in the form (the entire role assignment field) -->
-                            <div class="form-field">
-                                <label class="form-label">Role Assignment</label>
-                                <input type="text" id="input-role" class="form-input"
-                                    placeholder="e.g. Technical Support, Backend Dev, PM..." autocomplete="off">
-                            </div>
-                        </div>
-                        <div id="week-hint" class="week-hint hidden">
-                            <i class="ri-calendar-check-line"></i> <span id="week-hint-text"></span>
-                        </div>
-                        <div class="form-field">
-                            <label class="form-label">Work Done / Task Narrative</label>
-                            <textarea id="input-work" rows="3" required
-                                placeholder="Outline task, technical implementation details, configurations..."
-                                class="form-input form-textarea"></textarea>
-                        </div>
-                        <div class="form-field">
-                            <label class="form-label">Academic Learnings &amp; Reflections</label>
-                            <textarea id="input-comments" rows="3" required
-                                placeholder="Gained insights, systems logic, professional takeaways..."
-                                class="form-input form-textarea"></textarea>
-                        </div>
-                        <div class="form-footer">
-                            <button type="button" id="btn-cancel-add-bottom" class="form-cancel-btn">Cancel</button>
-                            <button type="submit" class="form-submit-btn">Save Record</button>
-                        </div>
+            <!-- ===== DETAILS ===== -->
+            <section class="view" id="view-details" aria-label="Details" hidden>
+                <div class="details">
+                    <form id="setup" class="setup" autocomplete="off">
+                        <fieldset>
+                            <legend><i class="ri-calendar-2-line"></i>Your attachment</legend>
+                            <label class="field "><span>First day</span><input id="set-startDate" data-set="startDate" placeholder="" autocomplete="off" type="date" required></label>
+                            <label class="field "><span>Number of weeks</span><input id="set-totalWeeks" data-set="totalWeeks" placeholder="40" autocomplete="off" type="number" min="1" max="104" inputmode="numeric" required></label>
+                        </fieldset>
+                        <fieldset>
+                            <legend><i class="ri-user-3-line"></i>You</legend>
+                            <label class="field "><span>Full name</span><input id="set-name" data-set="name" placeholder="Alex Moyo" autocomplete="off" ></label>
+                            <label class="field "><span>Student number</span><input id="set-number" data-set="number" placeholder="N0000000A" autocomplete="off" ></label>
+                            <label class="field wide"><span>Degree programme</span><input id="set-degree" data-set="degree" placeholder="Bachelor of Science Honours Degree in..." autocomplete="off" ></label>
+                            <label class="field wide"><span>University</span><input id="set-university" data-set="university" placeholder="Your university" autocomplete="off" ></label>
+                            <label class="field "><span>Faculty</span><input id="set-faculty" data-set="faculty" placeholder="Faculty of..." autocomplete="off" ></label>
+                            <label class="field "><span>Department</span><input id="set-department" data-set="department" placeholder="Department of..." autocomplete="off" ></label>
+                            <label class="field wide"><span>Academic supervisor</span><input id="set-academicSup" data-set="academicSup" placeholder="Dr T. Ncube" autocomplete="off" ></label>
+                        </fieldset>
+                        <fieldset>
+                            <legend><i class="ri-building-2-line"></i>The company</legend>
+                            <label class="field "><span>Company name</span><input id="set-company" data-set="company" placeholder="Company (Pvt) Ltd" autocomplete="off" ></label>
+                            <label class="field "><span>Where it is</span><input id="set-location" data-set="location" placeholder="Bulawayo, Zimbabwe" autocomplete="off" ></label>
+                            <label class="field wide"><span>Industrial supervisor</span><input id="set-industrialSup" data-set="industrialSup" placeholder="Ms R. Dube" autocomplete="off" ></label>
+                        </fieldset>
+                        <fieldset>
+                            <legend><i class="ri-image-line"></i>Pictures on the cover</legend>
+                            <div class="upload"><label><input type="file" accept="image/*" data-image="crestSrc"><i class="ri-graduation-cap-line"></i><span>University crest</span></label><button type="button" data-clear="crestSrc" hidden>Remove</button></div>
+                            <div class="upload"><label><input type="file" accept="image/*" data-image="logoSrc"><i class="ri-building-line"></i><span>Company logo</span></label><button type="button" data-clear="logoSrc" hidden>Remove</button></div>
+                            <label class="field wide"><span>Crest size</span><input type="range" data-set="crestSize" min="60" max="240" step="5"></label>
+                        </fieldset>
                     </form>
+                    <aside class="cover-live" aria-label="Cover preview">
+                        <div class="sheet cover" id="cover-live"></div>
+                    </aside>
                 </div>
+            </section>
+        </main>
 
-                <div id="logs-list" class="logs-list"></div>
+        <footer class="foot no-print">
+            <span><i class="ri-lock-line"></i>Saved on this device only</span>
+            <a href="https://howardmakhalima.com" target="_blank" rel="noopener">Designed by <svg class="howie" viewBox="14 3 72 94" aria-hidden="true"><path fill="currentColor" d="M17 6H37V54C40 48 46 44 55 44C70 44 83 56 83 73V94H63V76C63 67 58 62 50.5 62C43 62 37 67 37 76V94H17Z"/><path fill="var(--accent)" d="M63 6H83V56.9C78 48 71 43 63.1 41.15Z"/></svg><span class="sr">Howie</span></a>
+            <a href="https://github.com/makhalimahoward/log-book-maker" target="_blank" rel="noopener"><i class="ri-github-line"></i>Open source</a>
+        </footer>
+    </div>
+
+    <!-- ===== WRITE AN ENTRY ===== -->
+    <dialog class="dialog" id="dlg-entry" aria-labelledby="entry-title">
+        <form id="entry-form" method="dialog">
+            <header>
+                <div><h2 id="entry-title">New entry</h2><p id="entry-week"></p></div>
+                <button type="button" class="icon-btn" data-close aria-label="Close"><i class="ri-close-line"></i></button>
+            </header>
+            <div class="dialog-body">
+                <label class="field"><span>Date</span><input type="date" id="in-date" required></label>
+                <label class="field"><span>Role</span><input id="in-role" list="roles" placeholder="Development, Support..." autocomplete="off"></label>
+                <label class="field wide"><span>Company or client</span><input id="in-client" list="clients" placeholder="Who was the work for?" required autocomplete="off"></label>
+                <label class="field wide"><span>Work done <em>One task per line</em></span><textarea id="in-work" rows="4" required placeholder="Fixed the login page&#10;Tested it on three phones"></textarea></label>
+                <label class="field wide"><span>What I learned <em>Each sentence gets a tick</em></span><textarea id="in-learn" rows="3" required placeholder="Learned why..."></textarea></label>
+                <datalist id="roles"></datalist><datalist id="clients"></datalist>
             </div>
+            <footer>
+                <button type="button" class="btn btn-clear" data-close>Cancel</button>
+                <button class="btn btn-blue"><i class="ri-check-line"></i>Save entry</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <!-- ===== EXPORT ===== -->
+    <dialog class="dialog dialog-small" id="dlg-export" aria-labelledby="export-title">
+        <header>
+            <div><h2 id="export-title">Export</h2><p>Take your log book with you</p></div>
+            <button type="button" class="icon-btn" data-close aria-label="Close"><i class="ri-close-line"></i></button>
+        </header>
+        <div class="menu">
+            <button data-act="print"><i class="ri-printer-line"></i><span><b>Print or save PDF</b>The full book on A4</span></button>
+            <button data-act="docs"><i class="ri-file-word-2-line"></i><span><b>Copy for Word or Google Docs</b>Then paste it in your document</span></button>
+            <button data-act="csv"><i class="ri-file-excel-2-line"></i><span><b>Download spreadsheet</b>Opens in Excel or Google Sheets</span></button>
+            <button data-act="copy"><i class="ri-file-copy-line"></i><span><b>Copy as a plain table</b>For pasting into a spreadsheet</span></button>
+            <hr>
+            <button data-act="backup"><i class="ri-download-cloud-2-line"></i><span><b>Save a backup file</b>Keep it safe or move to another device</span></button>
+            <button data-act="restore"><i class="ri-upload-cloud-2-line"></i><span><b>Open a backup file</b>Replaces what is here now</span></button>
+            <hr>
+            <button data-act="fresh"><i class="ri-eraser-line"></i><span><b>Start a new log book</b>Clears everything here</span></button>
+            <button data-act="demo"><i class="ri-flask-line"></i><span><b>Show the demo</b>Replaces what is here now</span></button>
         </div>
+        <input type="file" id="in-backup" accept="application/json,.json" hidden>
+    </dialog>
 
-        <!-- ===== A4 PREVIEW VIEW ===== -->
-        <div id="view-preview" class="view-panel view-preview hidden">
+    <!-- ===== ARE YOU SURE ===== -->
+    <dialog class="dialog dialog-small" id="dlg-sure" aria-labelledby="sure-title">
+        <form method="dialog">
+            <div class="sure"><h2 id="sure-title"></h2><p id="sure-text"></p></div>
+            <footer><button class="btn btn-clear" value="no">Keep what I have</button><button class="btn btn-blue" value="yes" id="sure-yes"></button></footer>
+        </form>
+    </dialog>
 
-            <!-- Editor toolbar -->
-            <div id="editor-control-toolbar" class="editor-toolbar no-print">
-                <div class="editor-toolbar-left">
-                    <div class="toolbar-font-group">
-                        <span class="toolbar-label-sm">Font Family:</span>
-                        <!-- select-wrap for custom arrow -->
-                        <div class="select-wrap" style="width:auto;">
-                            <select id="font-selector" class="toolbar-select">
-                                <option value="font-serif-document">Times New Roman (Standard Academic)</option>
-                                <option value="font-sans-document">Arial / Inter (Modern Corporate)</option>
-                                <option value="font-mono-document">Courier Prime (System Monospace)</option>
-                            </select>
-                            <i class="ri-arrow-down-s-line select-arrow"></i>
-                        </div>
-                    </div>
-                    <div class="toolbar-divider"></div>
-                    <div class="toolbar-format-btns">
-                        <button onclick="formatText('bold')" class="format-btn" title="Bold"><i
-                                class="ri-bold"></i></button>
-                        <button onclick="formatText('italic')" class="format-btn" title="Italic"><i
-                                class="ri-italic"></i></button>
-                        <button onclick="formatText('underline')" class="format-btn" title="Underline"><i
-                                class="ri-underline"></i></button>
-                        <div class="toolbar-divider-sm"></div>
-                        <button onclick="formatText('insertUnorderedList')" class="format-btn" title="Bullet List"><i
-                                class="ri-list-unordered"></i></button>
-                    </div>
-                </div>
-                <button id="btn-print" class="print-btn">
-                    <i class="ri-printer-fill"></i><span>Export/Print PDF</span>
-                </button>
-            </div>
-
-            <!-- Cover page settings -->
-            <div class="cover-settings-toolbar no-print" id="cover-settings-toolbar">
-                <div class="section-divider">Cover Page Settings</div>
-
-                <div class="toolbar-row">
-                    <div class="upload-col">
-                        <span class="toolbar-label">University Crest</span>
-                        <label class="upload-btn" for="upload-crest">
-                            <img id="crest-thumb" class="preview-thumb hidden-img" src="" alt="crest preview" />
-                            <i id="crest-icon" class="ri-image-add-line upload-icon"></i>
-                            <span id="crest-label">Upload Crest</span>
-                        </label>
-                        <input type="file" id="upload-crest" accept="image/*" style="display:none;" />
-                        <div class="slider-row">
-                            <span class="toolbar-label">Size</span>
-                            <input type="range" id="crest-size-slider" min="60" max="320" value="160"
-                                class="range-input" title="Adjust crest size" />
-                            <span id="crest-size-value" class="range-value">160px</span>
-                        </div>
-                    </div>
-
-                    <div class="upload-col">
-                        <span class="toolbar-label">Company Logo</span>
-                        <label class="upload-btn" for="upload-logo">
-                            <img id="logo-thumb" class="preview-thumb hidden-img" src="" alt="logo preview" />
-                            <i id="logo-icon" class="ri-image-add-line upload-icon"></i>
-                            <span id="logo-label">Upload Logo</span>
-                        </label>
-                        <input type="file" id="upload-logo" accept="image/*" style="display:none;" />
-                    </div>
-
-                    <div class="toolbar-fields-group">
-                        <div class="toolbar-row">
-                            <div class="toolbar-field">
-                                <span class="toolbar-label">Student Name</span>
-                                <input type="text" id="cover-name" class="toolbar-input" placeholder="Full Name" />
-                            </div>
-                            <div class="toolbar-field">
-                                <span class="toolbar-label">Student Number</span>
-                                <input type="text" id="cover-number" class="toolbar-input"
-                                    placeholder="e.g. N0000000X" />
-                            </div>
-                        </div>
-                        <div class="toolbar-row" style="margin-top:12px;">
-                            <div class="toolbar-field">
-                                <span class="toolbar-label">Degree Programme</span>
-                                <input type="text" id="cover-degree" class="toolbar-input"
-                                    placeholder="e.g. B.Sc. Hons Computer Science" />
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="toolbar-row">
-                    <div class="toolbar-field">
-                        <span class="toolbar-label">Industrial Supervisor</span>
-                        <input type="text" id="cover-industrial-sup" class="toolbar-input"
-                            placeholder="Supervisor Name" />
-                    </div>
-                    <div class="toolbar-field">
-                        <span class="toolbar-label">Academic Supervisor</span>
-                        <input type="text" id="cover-academic-sup" class="toolbar-input"
-                            placeholder="Supervisor Name" />
-                    </div>
-                    <div class="toolbar-field">
-                        <span class="toolbar-label">Company Name</span>
-                        <input type="text" id="cover-company" class="toolbar-input"
-                            placeholder="e.g. Company Pvt Ltd" />
-                    </div>
-                    <div class="toolbar-field">
-                        <span class="toolbar-label">Company Location</span>
-                        <input type="text" id="cover-location" class="toolbar-input"
-                            placeholder="e.g. Bulawayo, Zimbabwe" />
-                    </div>
-                    <div class="toolbar-field toolbar-field-wide">
-                        <span class="toolbar-label">Signature Section</span>
-                        <!-- select-wrap for custom arrow -->
-                        <div class="select-wrap">
-                            <select id="signature-mode" class="toolbar-input">
-                                <option value="last">End of Logbook Only</option>
-                                <option value="every">Every Page</option>
-                                <option value="none">None</option>
-                            </select>
-                            <i class="ri-arrow-down-s-line select-arrow"></i>
-                        </div>
-                    </div>
-                    <div class="toolbar-field toolbar-field-wide">
-                        <span class="toolbar-label">Page Margin</span>
-                        <div class="slider-row">
-                            <input type="range" id="margin-slider" min="40" max="160" value="60" class="range-input" />
-                            <span id="margin-value" class="range-value">55px</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Print canvas -->
-            <div id="print-canvas" class="font-serif-document print-canvas">
-
-                <!-- COVER PAGE -->
-                <div class="a4-sheet cover-page">
-                    <div class="cover-top">
-                        <div id="crest-container" class="cover-crest-wrap">
-                            <img id="cover-crest-img" src="" alt="University Crest"
-                                class="cover-crest-img hidden-img" />
-                            <div id="cover-crest-placeholder" class="cover-crest-placeholder">
-                                <i class="ri-image-line"></i>
-                            </div>
-                        </div>
-                        <p class="cover-faculty">Faculty of Applied Science</p>
-                        <p class="cover-dept"><strong>Department of Computer Science</strong></p>
-                    </div>
-
-                    <div class="cover-spacer"></div>
-
-                    <div class="cover-title-block">
-                        <h1 class="cover-title">Industrial Attachment Log Book</h1>
-                    </div>
-
-                    <div class="cover-spacer"></div>
-
-                    <div class="cover-details-table-wrap">
-                        <table class="cover-details-table">
-                            <tr>
-                                <td class="cover-detail-label">Name:</td>
-                                <td class="cover-detail-value" id="cover-display-name">User Moyo</td>
-                            </tr>
-                            <tr>
-                                <td class="cover-detail-label">Student Number:</td>
-                                <td class="cover-detail-value" id="cover-display-number">N0211304R</td>
-                            </tr>
-                            <tr>
-                                <td class="cover-detail-label">Degree Programme:</td>
-                                <td class="cover-detail-value" id="cover-display-degree">B.Sc. Hons in Computer Science
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="cover-detail-label">Industrial Supervisor:</td>
-                                <td class="cover-detail-value" id="cover-display-industrial">Juiceworld Chikuruwo</td>
-                            </tr>
-                            <tr>
-                                <td class="cover-detail-label">Academic Supervisor:</td>
-                                <td class="cover-detail-value" id="cover-display-academic">Namatirai Marabada</td>
-                            </tr>
-                        </table>
-                    </div>
-
-                    <div class="cover-spacer"></div>
-
-                    <div class="cover-submission-statement">
-                        <p><strong style="text-transform:uppercase;">An attachment report submitted in partial
-                                fulfillment of the requirements for the<br>
-                                <strong style="text-transform:none;">Bachelor of Science Honours Degree in Computer
-                                    Science</strong></strong></p>
-                    </div>
-
-                    <div class="cover-spacer"></div>
-
-                    <div class="cover-bottom">
-                        <p class="cover-based-at">Based on Experience at:</p>
-                        <img id="cover-logo-img" src="" alt="Company Logo" class="cover-logo-img hidden-img" />
-                        <div id="cover-logo-placeholder">
-                            <p id="cover-display-company" class="cover-company-name">Company Private Limited</p>
-                        </div>
-                        <p id="cover-display-location" class="cover-location">Bulawayo, Zimbabwe</p>
-                    </div>
-                </div>
-
-                <div id="dynamic-pages-container"></div>
-            </div>
-        </div>
-    </main>
-
-    <!-- ===== FOOTER ===== -->
-    <footer class="app-footer no-print">
-        <i class="ri-code-s-slash-line" style="font-size:12px;"></i>
-        <span>Developed by</span>
-        <a href="https://howardmakhalima.com" target="_blank" rel="noopener noreferrer">Howard Makhalima</a>
-        <span class="footer-dot"></span>
-        <span>Open Source</span>
-        <span class="footer-dot"></span>
-        <a href="https://howardmakhalima.com" target="_blank" rel="noopener noreferrer">
-            <i class="ri-external-link-line" style="font-size:10px;vertical-align:middle;"></i> Portfolio
-        </a>
-    </footer>
+    <div class="toast no-print" id="toast" role="status" aria-live="polite"></div>
 
     <script src="assets/js/dataset.js"></script>
+    <script src="assets/js/store.js"></script>
+    <script src="assets/js/book.js"></script>
     <script src="assets/js/main.js"></script>
 </body>
 

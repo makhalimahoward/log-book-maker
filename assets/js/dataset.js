@@ -1,131 +1,44 @@
 // =====================================================================
-//  LOG BOOK MAKER — Demo Dataset
-//  Company: NexaStack Technologies (fictional)
-//  Student: Alex Moyo (fictional)
-//  Duration: 6 weeks of Industrial Attachment
-//  Feel free to clear this and add your own entries.
+//  Demo data. Every person, company and client here is made up.
+//  w = week of the attachment, d = day of that week (0 is Monday).
+//  Dates are worked out from today, so the demo always looks current.
 // =====================================================================
 
-const initialLogs = [
+const DEMO_WEEKS = 24;
+const DEMO_NOW = 12; // the demo student is in this week
 
-  // ── WEEK 1 ──────────────────────────────────────────────────────────
-  {
-    id: "demo_001",
-    date: "22/09/2025",
-    client: "NexaStack Technologies",
-    role: "Orientation & Onboarding",
-    workDone: "Attended company induction and onboarding session\nReceived IT equipment and set up development environment (VS Code, Node.js, Git)\nCompleted internal HR documentation and signed NDA\nIntroduced to the engineering team and assigned a buddy mentor",
-    comments: "Gained a foundational understanding of the company's tech stack and engineering culture. The onboarding process was well-structured and helped ease the transition from academic to professional work.",
-    timestamp: 1727000000000,
-  },
-  {
-    id: "demo_002",
-    date: "24/09/2025",
-    client: "NexaStack Technologies",
-    role: "Technical Support",
-    workDone: "Shadowed senior developer during a client support call\nDocumented recurring bug patterns in the internal ticketing system\nAssisted in triaging 12 open support tickets\nSet up local instance of the company's main product for testing",
-    comments: "Observed how the team communicates technical issues to non-technical clients. Learned the importance of clear, jargon-free communication when explaining software problems.",
-    timestamp: 1727172800000,
-  },
+const DEMO_SETUP = {
+  name: "Alex Moyo",
+  number: "N0000000A",
+  degree: "Bachelor of Science Honours Degree in Computer Science",
+  university: "Your University",
+  faculty: "Faculty of Applied Science",
+  department: "Department of Computer Science",
+  industrialSup: "Ms R. Dube",
+  academicSup: "Dr T. Ncube",
+  company: "Mopane Softworks",
+  location: "Bulawayo, Zimbabwe",
+  totalWeeks: DEMO_WEEKS,
+};
 
-  // ── WEEK 2 ──────────────────────────────────────────────────────────
-  {
-    id: "demo_003",
-    date: "29/09/2025",
-    client: "NexaStack Technologies",
-    role: "Frontend Development",
-    workDone: "Started first assigned task: redesign the dashboard stats panel using React\nReviewed existing component library and design system docs\nBuilt initial wireframe mockup and got approval from team lead\nWritten unit tests for two existing utility functions",
-    comments: "This was my first real hands-on task. I realised how important it is to read existing code thoroughly before writing new code — the team's component patterns are well thought out.",
-    timestamp: 1727568000000,
-  },
-  {
-    id: "demo_004",
-    date: "02/10/2025",
-    client: "NexaStack Technologies",
-    role: "Frontend Development",
-    workDone: "Completed dashboard stats panel redesign — submitted PR for review\nAddressed 3 code review comments from senior dev\nParticipated in weekly sprint planning meeting\nResearched accessibility (a11y) best practices for the team's component library",
-    comments: "Receiving code review feedback was humbling but valuable. I learned that clean, readable code matters as much as working code in a team environment.",
-    timestamp: 1727827200000,
-  },
-
-  // ── WEEK 3 ──────────────────────────────────────────────────────────
-  {
-    id: "demo_005",
-    date: "06/10/2025",
-    client: "KK Retail Group",
-    role: "Technical Support",
-    workDone: "Assigned to client-facing support rotation for KK Retail Group\nResolved 5 tickets related to report generation failures\nIdentified root cause: timezone mismatch in date filtering logic\nDocumented fix in internal knowledge base",
-    comments: "Debugging the timezone issue taught me that software bugs often come from assumptions — the original developer assumed all clients were in the same timezone. Always validate your assumptions.",
-    timestamp: 1728172800000,
-  },
-  {
-    id: "demo_006",
-    date: "09/10/2025",
-    client: "NexaStack Technologies",
-    role: "Backend Development",
-    workDone: "Joined backend team for a two-day cross-training session\nBuilt a simple REST API endpoint for user activity logs using Express.js\nLearned the team's database migration workflow using Knex.js\nWrote integration tests for the new endpoint",
-    comments: "Cross-training on the backend gave me a much better appreciation of how the frontend and backend interact. Understanding both sides makes me a better frontend developer.",
-    timestamp: 1728432000000,
-  },
-
-  // ── WEEK 4 ──────────────────────────────────────────────────────────
-  {
-    id: "demo_007",
-    date: "13/10/2025",
-    client: "NexaStack Technologies",
-    role: "Product Management",
-    workDone: "Attended product roadmap planning session as a note-taker\nHelped draft user stories for the upcoming Q4 feature release\nConducted a competitive analysis of 3 rival products\nPresented findings to the product team — 15-minute slot",
-    comments: "Sitting in on product decisions showed me that software development is driven by business needs and user feedback, not just technical possibilities. This perspective will make me a more well-rounded developer.",
-    timestamp: 1728777600000,
-  },
-  {
-    id: "demo_008",
-    date: "16/10/2025",
-    client: "Soft-IT Consultants",
-    role: "Technical Support",
-    workDone: "Deployed hotfix to staging environment for Soft-IT Consultants\nCoordinated with QA team to verify fix before production push\nUpdated deployment checklist documentation\nMonitored error logs post-deployment for 2 hours",
-    comments: "My first deployment experience. I now understand why teams have strict deployment checklists — one missed step can cause cascading failures in production environments.",
-    timestamp: 1729036800000,
-  },
-
-  // ── WEEK 5 ──────────────────────────────────────────────────────────
-  {
-    id: "demo_009",
-    date: "20/10/2025",
-    client: "NexaStack Technologies",
-    role: "Frontend Development",
-    workDone: "Took ownership of new feature: CSV export functionality for reports module\nDesigned the data transformation pipeline from API response to downloadable file\nImplemented using vanilla JS Blob API — no external libraries\nWrote comprehensive test cases covering edge cases (empty data, special characters)",
-    comments: "Building a complete feature independently was a confidence milestone. I had to make architectural decisions on my own and defend them in the PR review. The team approved the approach with minor suggestions.",
-    timestamp: 1729382400000,
-  },
-  {
-    id: "demo_010",
-    date: "23/10/2025",
-    client: "KK Retail Group",
-    role: "Technical Support",
-    workDone: "Led a 30-minute training session for KK Retail staff on the new reports module\nCreated a quick-reference PDF guide for end users\nCollected user feedback via a short survey (8 responses)\nLogged feature requests from client feedback into the product backlog",
-    comments: "Training end users is a completely different skill from writing code. I had to explain technical concepts simply and patiently. The positive feedback from the client was rewarding.",
-    timestamp: 1729641600000,
-  },
-
-  // ── WEEK 6 ──────────────────────────────────────────────────────────
-  {
-    id: "demo_011",
-    date: "27/10/2025",
-    client: "NexaStack Technologies",
-    role: "Frontend Development",
-    workDone: "Completed performance audit of the main dashboard using Chrome DevTools Lighthouse\nIdentified 3 key bottlenecks: unoptimised images, render-blocking scripts, unused CSS\nImplemented lazy loading for dashboard images — improved LCP score by 40%\nPresented audit report and improvements to the engineering team",
-    comments: "Performance optimisation is an area I had little practical experience with before this. Seeing a measurable improvement in Lighthouse scores from my changes was deeply satisfying.",
-    timestamp: 1729987200000,
-  },
-  {
-    id: "demo_012",
-    date: "30/10/2025",
-    client: "NexaStack Technologies",
-    role: "Frontend Development",
-    workDone: "Completed 6-week attachment mid-point review with industrial supervisor\nCompiled a personal progress report covering completed tasks and skills acquired\nSet goals for the remaining attachment period with supervisor guidance\nBegan onboarding documentation for the next student intern",
-    comments: "The mid-point review was a valuable moment of reflection. I have grown significantly in both technical skill and professional conduct. The remaining weeks will focus on deeper backend exposure and independent project delivery.",
-    timestamp: 1730246400000,
-  },
-
+const DEMO_ENTRIES = [
+  { w: 1, d: 0, client: "Mopane Softworks", role: "Orientation", work: "Attended the company induction and met the development team\nSet up my laptop with VS Code, Git and Node.js\nRead the staff handbook and the data protection policy", learn: "Learned how the company is organised and who to ask for help. Saw how a real team shares work between people." },
+  { w: 1, d: 3, client: "Mopane Softworks", role: "Technical Support", work: "Sat in on three client support calls with a senior technician\nLogged each problem in the ticketing system\nReplaced a faulty network cable in the training room", learn: "Learned to ask simple questions before guessing at a fault. Writing a ticket clearly saves the next person time." },
+  { w: 2, d: 1, client: "Jacaranda Books", role: "Technical Support", work: "Visited the client to install a new receipt printer\nInstalled the driver and printed test receipts\nShowed two cashiers how to change the paper roll", learn: "Understood that training the user is part of the installation. Patience matters as much as technical skill." },
+  { w: 2, d: 4, client: "Mopane Softworks", role: "Development", work: "Cloned the company website and ran it on my own machine\nFixed two broken links and a spelling mistake\nMade my first pull request", learn: "Learned how branches and pull requests keep the main code safe." },
+  { w: 3, d: 0, client: "Mopane Softworks", role: "Development", work: "Built a contact form with HTML, CSS and JavaScript\nAdded checks for empty fields and wrong email addresses", learn: "Connected my web development module to real work. Checking input in the browser is helpful, but the server must check it too." },
+  { w: 3, d: 2, client: "Kopje Hardware", role: "Research", work: "Interviewed the shop manager about how stock is counted\nDrew a flow chart of the current paper process\nListed six problems the new system should solve", learn: "Gathering requirements is mostly listening. The manager's real problem was different from the one in the first email." },
+  { w: 4, d: 1, client: "Kopje Hardware", role: "Development", work: "Designed the database tables for products, suppliers and stock counts\nDrew the entity relationship diagram\nReviewed the design with my supervisor", learn: "Applied normalisation from my databases course. Learned to name tables so that anyone can understand them." },
+  { w: 4, d: 4, client: "Savanna Clinic", role: "Technical Support", work: "Backed up the reception computer before an upgrade\nInstalled updates and tested the booking software", learn: "Always test that a backup opens before changing anything." },
+  { w: 5, d: 0, client: "Kopje Hardware", role: "Development", work: "Built the product list page with search and sorting\nConnected the page to the database\nWrote notes on how to run the project", learn: "Learned how the front end and the database talk to each other through an API." },
+  { w: 5, d: 3, client: "Mopane Softworks", role: "Meetings", work: "Took minutes at the monthly project meeting\nPresented my progress on the stock system for five minutes", learn: "Gained confidence speaking to a team. Short updates work better than long ones." },
+  { w: 7, d: 0, client: "Kopje Hardware", role: "Development", work: "Added a low stock warning to the dashboard\nFixed a bug that counted returned items twice", learn: "Learned to reproduce a bug first, then fix it. One small test stopped the same bug from coming back." },
+  { w: 7, d: 2, client: "Jacaranda Books", role: "Technical Support", work: "Traced slow internet to an old router setting\nChanged the Wi-Fi channel and measured the speed before and after", learn: "Used ideas from my networking module. Measuring before and after proves that the fix worked." },
+  { w: 8, d: 1, client: "Kopje Hardware", role: "Testing", work: "Wrote a test plan with twenty cases\nTested the stock system with the shop assistants\nRecorded seven issues and ranked them", learn: "Real users click in places I never expected. Testing early is cheaper than fixing late." },
+  { w: 8, d: 4, client: "Mopane Softworks", role: "Research", work: "Compared three hosting options by price and uptime\nWrote a one page summary for the team lead", learn: "Learned to weigh cost against reliability and to support a recommendation with facts." },
+  { w: 9, d: 0, client: "Kopje Hardware", role: "Development", work: "Fixed five of the seven issues from testing\nMade the stock page work on phones", learn: "Responsive design is easier when I start from the small screen." },
+  { w: 9, d: 3, client: "Kopje Hardware", role: "Training", work: "Trained four staff members on the new stock system\nPrepared a two page quick guide with pictures", learn: "Explaining a system shows me which parts are still confusing." },
+  { w: 10, d: 1, client: "Kopje Hardware", role: "Development", work: "Helped put the stock system live\nWatched the error log during the first day\nAnswered questions from the shop by phone", learn: "Going live needs a plan for when things go wrong. Staying calm helps the client stay calm." },
+  { w: 11, d: 0, client: "Savanna Clinic", role: "Research", work: "Met the clinic administrator about a patient reminder system\nWrote down the privacy rules the system must follow", learn: "Learned that health information needs extra care. Security has to be part of the design from the start." },
+  { w: 11, d: 2, client: "Savanna Clinic", role: "Development", work: "Drew wireframes for the reminder screens\nGot feedback and changed the layout twice", learn: "Changing a drawing takes minutes, changing code takes days." },
 ];

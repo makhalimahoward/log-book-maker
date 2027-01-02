@@ -1,1020 +1,489 @@
 // =====================================================================
-//  Log Book Maker
-//  © 2026 Howard Makhalima — howardmakhalima.com
-//  Licensed under MIT. Attribution required.
+//  main.js: what you see and click. Data is in store.js, pages in book.js
 // =====================================================================
 
-// ===================== WEEK CALCULATION =====================
-const WEEK_1_START = new Date(2025, 8, 22);
-const TOTAL_WEEKS = 40;
-const OFF_WEEKS = new Set([13, 14, 15, 16]);
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-function getWeekNumber(dateStr) {
-  if (!dateStr) return null;
-  const [d, m, y] = dateStr.split("/").map(Number);
-  const date = new Date(y, m - 1, d);
-  const diffMs = date - WEEK_1_START;
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-  if (diffDays < 0) return null;
-  return Math.floor(diffDays / 7) + 1;
+const ui = { view: "entries", week: 0, role: "", search: "", bookWeek: 0, editing: null };
+
+// ===================== TOAST, WITH UNDO =====================
+let toastTimer;
+function toast(message, undo) {
+  const box = $("#toast");
+  box.innerHTML = `<i class="ri-check-line"></i><span>${esc(message)}</span>${undo ? "<button>Undo</button>" : ""}`;
+  if (undo) $("button", box).onclick = () => { store.restore(undo); drawAll(); toast("Brought back"); };
+  box.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.classList.remove("on"), undo ? 8000 : 2600);
 }
 
-function getWeekRange(weekNum) {
-  const start = new Date(WEEK_1_START);
-  start.setDate(start.getDate() + (weekNum - 1) * 7);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 6);
-  const fmt = (d) =>
-    d.toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  return {
-    start,
-    end,
-    label: `Week ${weekNum} — ${fmt(start)} to ${fmt(end)}`,
-  };
+function save() {
+  if (store.save()) return true;
+  toast("This browser is out of space or blocks saving. Save a backup file now.");
+  return false;
 }
 
-let logsData = [];
-let searchTerm = "";
-let roleFilter = "ALL";
-let weekFilter = "ALL";
-const STORAGE_KEY = "hm_log_book_data_v5";
+// ===================== BANNER =====================
+function drawBanner() {
+  const { setup, logs } = store;
+  const now = store.currentWeek();
+  const map = store.byWeek();
+  const total = setup.totalWeeks;
+  const written = [...map.keys()].filter(Boolean).length;
+  // A week only counts as missed once it is over
+  let missed = 0;
+  for (let w = 1; w < Math.min(now, total + 1); w++) if (!map.has(w)) missed++;
 
-const DOM = {
-  logsList: document.getElementById("logs-list"),
-  searchInput: document.getElementById("searchInput"),
-  weekFilterSel: document.getElementById("weekFilter"),
-  roleBtns: document.querySelectorAll(".role-filter-btn"),
-  countAll: document.querySelector(".count-all"),
-  countTech: document.querySelector(".count-tech"),
-  countSuper: document.querySelector(".count-super"),
-  countPM: document.querySelector(".count-pm"),
-  tabGen: document.getElementById("tab-generator"),
-  tabPrev: document.getElementById("tab-preview"),
-  viewGen: document.getElementById("view-generator"),
-  viewPrev: document.getElementById("view-preview"),
-  addFormCont: document.getElementById("add-form-container"),
-  btnShowAdd: document.getElementById("btn-show-add"),
-  btnCancel: document.getElementById("btn-cancel-add"),
-  btnCancelBottom: document.getElementById("btn-cancel-add-bottom"),
-  btnResetData: document.getElementById("btn-reset-data"),
-  logForm: document.getElementById("log-form"),
-  formTitle: document.getElementById("form-title"),
-  editId: document.getElementById("edit-id"),
-  inpDate: document.getElementById("input-date"),
-  inpClient: document.getElementById("input-client"),
-  inpRole: document.getElementById("input-role"),
-  inpWork: document.getElementById("input-work"),
-  inpComments: document.getElementById("input-comments"),
-  btnDownload: document.getElementById("btn-download-csv"),
-  btnCopy: document.getElementById("btn-copy-table"),
-  btnPrint: document.getElementById("btn-print"),
-  fontSelector: document.getElementById("font-selector"),
-  dynamicPagesContainer: document.getElementById("dynamic-pages-container"),
-  weekHint: document.getElementById("week-hint"),
-  weekHintText: document.getElementById("week-hint-text"),
-};
+  const title = $("#hero-title");
+  const sub = $("#hero-sub");
+  if (ui.view === "book") {
+    title.textContent = "Your log book";
+    sub.textContent = written ? `${plural(written, "week")} written, ready to print` : "Write your first entry to fill the pages";
+  } else if (ui.view === "details") {
+    title.textContent = "Your details";
+    sub.textContent = "These go on the cover and set your week numbers";
+  } else if (!now) {
+    title.textContent = "Starting soon";
+    sub.textContent = `Week 1 begins on ${longDate(toUTC(setup.startDate))}`;
+  } else if (now > total) {
+    title.textContent = missed ? "Attachment finished" : "All done, every week written";
+    sub.textContent = missed ? `${plural(missed, "week")} still to fill in before you print` : "Your log book is ready to print";
+  } else {
+    const count = (map.get(now) || []).length;
+    title.textContent = `Week ${now} of ${total}`;
+    sub.textContent = count ? `${plural(count, "entry", "entries")} this week so far` : "Nothing written this week yet";
+  }
 
-// ===================== SCROLL HELPER =====================
-function scrollFormIntoView() {
-  setTimeout(() => {
-    DOM.addFormCont.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, 50);
+  $("#stats").innerHTML = [[logs.length, logs.length === 1 ? "entry" : "entries"], [written, written === 1 ? "week written" : "weeks written"], [missed, missed === 1 ? "week missed" : "weeks missed"]]
+    .map(([n, label]) => `<div><dd>${n}</dd><dt>${label}</dt></div>`).join("");
+
+  $("#weeks").innerHTML = Array.from({ length: total }, (_, i) => {
+    const w = i + 1;
+    const count = (map.get(w) || []).length;
+    const state = count ? "written" : w < now ? "missed" : "ahead";
+    const label = `Week ${w}, ${store.weekLabel(w)}, ${count ? plural(count, "entry", "entries") : state === "missed" ? "missed" : "empty"}`;
+    return `<button class="wk ${state}${w === now ? " now" : ""}" style="--i:${i}" data-week="${w}" aria-pressed="${ui.week === w}" aria-label="${label}" title="${label}">${w}</button>`;
+  }).join("");
+  // Even rows: one row up to 28 weeks, then split equally
+  $("#weeks").style.setProperty("--cols", Math.ceil(total / Math.ceil(total / 28)));
+  $("#weeks").classList.toggle("many", total > 24);
 }
 
-// ===================== CUSTOM SELECT ARROWS =====================
-// Wraps every <select> in a .select-wrap div and appends a remixicon chevron.
-// The native arrow is hidden via CSS (appearance: none + padding-right).
-function wrapSelects() {
-  document.querySelectorAll("select").forEach((sel) => {
-    // Skip if already wrapped
-    if (
-      sel.parentElement &&
-      sel.parentElement.classList.contains("select-wrap")
-    )
-      if (sel.style.display === "none") return; // ← add this line
-    return;
-    const wrapper = document.createElement("div");
-    wrapper.className = "select-wrap";
-    // Preserve inline styles / classes on the select
-    sel.parentNode.insertBefore(wrapper, sel);
-    wrapper.appendChild(sel);
-    const icon = document.createElement("i");
-    icon.className = "ri-arrow-down-s-line select-chevron";
-    wrapper.appendChild(icon);
-  });
+// ===================== ENTRIES =====================
+const matches = (l) =>
+  (!ui.week || store.weekOf(l.date) === ui.week) &&
+  (!ui.role || l.role === ui.role) &&
+  (!ui.search || [l.date, l.client, l.role, l.workDone, l.comments].join(" ").toLowerCase().includes(ui.search));
+
+function drawChips() {
+  const count = new Map();
+  store.logs.forEach((l) => l.role && count.set(l.role, (count.get(l.role) || 0) + 1));
+  if (ui.role && !count.has(ui.role)) ui.role = "";
+  const list = [...count].sort((a, b) => b[1] - a[1]);
+  const chip = (role, label, n) => `<button class="chip" data-role="${esc(role)}" aria-pressed="${ui.role === role}">${esc(label)}<b>${n}</b></button>`;
+  $("#chips").innerHTML = list.length ? chip("", "All", store.logs.length) + list.map(([r, n]) => chip(r, r, n)).join("") : "";
 }
 
-// ===================== CUSTOM WEEK FILTER POPOVER =====================
-function buildWeekFilterPopover() {
-  const list = document.getElementById("week-filter-list");
-  const nativeSelect = document.getElementById("weekFilter");
-  const label = document.getElementById("week-filter-label");
-  if (!list || !nativeSelect) return;
-
-  list.innerHTML = "";
-  Array.from(nativeSelect.options).forEach((opt) => {
-    const item = document.createElement("button");
-    item.className =
-      "week-filter-item" + (opt.value === weekFilter ? " active" : "");
-    item.textContent = opt.text;
-    item.dataset.value = opt.value;
-    item.addEventListener("click", () => {
-      weekFilter = opt.value;
-      label.textContent = opt.text;
-      document
-        .querySelectorAll(".week-filter-item")
-        .forEach((i) => i.classList.remove("active"));
-      item.classList.add("active");
-      document.getElementById("week-filter-popover").classList.add("hidden");
-      renderApp();
-    });
-    list.appendChild(item);
-  });
-}
-
-document.getElementById("week-filter-btn").addEventListener("click", (e) => {
-  e.stopPropagation();
-  buildWeekFilterPopover();
-  document.getElementById("week-filter-popover").classList.toggle("hidden");
-});
-
-document.addEventListener("click", () => {
-  document.getElementById("week-filter-popover")?.classList.add("hidden");
-});
-
-// ===================== THEME TOGGLE =====================
-const savedTheme = localStorage.getItem("hm_theme") || "dark";
-document.documentElement.setAttribute("data-theme", savedTheme);
-document.getElementById("theme-icon").className =
-  savedTheme === "dark" ? "ri-moon-fill" : "ri-sun-fill";
-
-document.getElementById("btn-theme-toggle").addEventListener("click", () => {
-  const current = document.documentElement.getAttribute("data-theme");
-  const next = current === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  localStorage.setItem("hm_theme", next);
-  document.getElementById("theme-icon").className =
-    next === "dark" ? "ri-moon-fill" : "ri-sun-fill";
-});
-
-// ===================== COPY TO WORD / GOOGLE DOCS =====================
-function buildTableHTML(logs) {
-  if (!logs || logs.length === 0) return "";
-  const rows = logs
-    .map(
-      (log) => `
-    <tr>
-      <td style="border:1px solid black;padding:6px 8px;font-size:11pt;vertical-align:top;width:13%;">${log.date}<br><small>${log.client}</small><br><small><em>${log.role}</em></small></td>
-      <td style="border:1px solid black;padding:6px 8px;font-size:11pt;vertical-align:top;width:43%;">
-        <ul style="margin:0;padding-left:16px;">${log.workDone
-          .split("\n")
-          .filter((s) => s.trim())
-          .map((s) => `<li>${s.trim()}</li>`)
-          .join("")}</ul>
-      </td>
-      <td style="border:1px solid black;padding:6px 8px;font-size:11pt;vertical-align:top;width:44%;">${log.comments}</td>
-    </tr>`,
-    )
-    .join("");
-
+function entryHTML(l) {
+  const t = toUTC(l.date);
   return `
-    <table style="border-collapse:collapse;width:100%;font-family:'Times New Roman',serif;">
-      <thead>
-        <tr>
-          <th style="border:1px solid black;padding:6px 8px;font-size:11pt;text-align:left;width:13%;">Date</th>
-          <th style="border:1px solid black;padding:6px 8px;font-size:11pt;text-align:left;width:43%;">Work Accomplished / Tasks</th>
-          <th style="border:1px solid black;padding:6px 8px;font-size:11pt;text-align:left;width:44%;">Academic Learning Reflections</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>`;
-}
-
-function copyHTMLToClipboard(html, btnEl, label) {
-  const blob = new Blob([html], { type: "text/html" });
-  const plainBlob = new Blob([html.replace(/<[^>]+>/g, "")], {
-    type: "text/plain",
-  });
-  try {
-    navigator.clipboard
-      .write([
-        new ClipboardItem({ "text/html": blob, "text/plain": plainBlob }),
-      ])
-      .then(() => {
-        if (btnEl) {
-          const orig = btnEl.innerHTML;
-          btnEl.innerHTML = '<i class="ri-checkbox-circle-fill"></i> Copied!';
-          btnEl.style.color = "#10b981";
-          btnEl.style.borderColor = "#10b981";
-          setTimeout(() => {
-            btnEl.innerHTML = orig;
-            btnEl.style.color = "";
-            btnEl.style.borderColor = "";
-          }, 2500);
-        }
-      });
-  } catch (e) {
-    const el = document.createElement("div");
-    el.innerHTML = html;
-    el.style.position = "fixed";
-    el.style.opacity = "0";
-    document.body.appendChild(el);
-    const range = document.createRange();
-    range.selectNode(el);
-    window.getSelection().removeAllRanges();
-    window.getSelection().addRange(range);
-    document.execCommand("copy");
-    window.getSelection().removeAllRanges();
-    document.body.removeChild(el);
-    if (btnEl) {
-      const orig = btnEl.innerHTML;
-      btnEl.innerHTML = '<i class="ri-checkbox-circle-fill"></i> Copied!';
-      setTimeout(() => {
-        btnEl.innerHTML = orig;
-      }, 2500);
-    }
-  }
-}
-
-window.copyWeekToClipboard = function (weekNum) {
-  const weekLogs = logsData.filter((l) => getWeekNumber(l.date) === weekNum);
-  const r = getWeekRange(weekNum);
-  const html = `<p><strong>WEEK ${weekNum} — ${r.label.split("—")[1].trim()}</strong></p>${buildTableHTML(weekLogs)}`;
-  const btn = event.currentTarget;
-  copyHTMLToClipboard(html, btn, `Week ${weekNum}`);
-};
-
-window.formatText = (command) => {
-  document.execCommand(command, false, null);
-};
-
-const parseDate = (s) => {
-  const [d, m, y] = s.split("/");
-  return new Date(+y, +m - 1, +d);
-};
-const sortByDate = (arr) =>
-  arr.sort((a, b) => parseDate(a.date) - parseDate(b.date));
-
-function populateWeekFilter() {
-  DOM.weekFilterSel.innerHTML = '<option value="ALL">All Weeks</option>';
-  for (let w = 1; w <= TOTAL_WEEKS; w++) {
-    const r = getWeekRange(w);
-    const opt = document.createElement("option");
-    opt.value = w;
-    opt.textContent = r.label;
-    DOM.weekFilterSel.appendChild(opt);
-  }
-}
-
-const initData = () => {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    logsData = JSON.parse(saved);
-  } else {
-    logsData = [...initialLogs];
-    saveToLocalStorage();
-  }
-  sortByDate(logsData);
-  populateWeekFilter();
-  // Apply custom select arrows to all selects including newly populated ones
-  wrapSelects();
-  renderApp();
-};
-
-const saveToLocalStorage = () => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(logsData));
-  renderApp();
-};
-
-DOM.btnResetData.addEventListener("click", () => {
-  if (
-    confirm("Restore default master dataset? Any custom logs will be deleted.")
-  ) {
-    logsData = sortByDate([...initialLogs]);
-    saveToLocalStorage();
-  }
-});
-
-DOM.inpDate.addEventListener("input", () => {
-  const val = DOM.inpDate.value;
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(val)) {
-    const wk = getWeekNumber(val);
-    if (wk) {
-      const r = getWeekRange(wk);
-      DOM.weekHintText.textContent = `This date falls in ${r.label}`;
-      DOM.weekHint.classList.remove("hidden");
-    } else {
-      DOM.weekHintText.textContent = `This date falls in a holiday period`;
-      DOM.weekHint.classList.remove("hidden");
-    }
-  } else {
-    DOM.weekHint.classList.add("hidden");
-  }
-});
-
-DOM.logForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const newLog = {
-    id: DOM.editId.value || Date.now().toString(),
-    date: DOM.inpDate.value,
-    client: DOM.inpClient.value,
-    role: DOM.inpRole.value,
-    workDone: DOM.inpWork.value,
-    comments: DOM.inpComments.value,
-    timestamp: DOM.editId.value
-      ? logsData.find((l) => l.id === DOM.editId.value).timestamp
-      : Date.now(),
-  };
-  if (DOM.editId.value) {
-    logsData = logsData.map((l) => (l.id === DOM.editId.value ? newLog : l));
-  } else {
-    logsData.push(newLog);
-  }
-  sortByDate(logsData);
-  saveToLocalStorage();
-  DOM.addFormCont.classList.add("is-hidden");
-  resetForm();
-});
-
-window.editLog = (id) => {
-  const log = logsData.find((l) => l.id === id);
-  if (!log) return;
-  DOM.editId.value = log.id;
-  DOM.inpDate.value = log.date;
-  DOM.inpClient.value = log.client;
-  DOM.inpRole.value = log.role;
-  DOM.inpWork.value = log.workDone;
-  DOM.inpComments.value = log.comments;
-  DOM.formTitle.textContent = "Modify Log Record";
-  DOM.addFormCont.classList.remove("is-hidden");
-  scrollFormIntoView();
-};
-
-window.deleteLog = (id) => {
-  if (confirm("Permanently delete this entry?")) {
-    logsData = logsData.filter((l) => l.id !== id);
-    saveToLocalStorage();
-  }
-};
-
-window.openWeekForm = (weekNum) => {
-  resetForm();
-  const r = getWeekRange(weekNum);
-  const d = r.start;
-  DOM.inpDate.value = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
-  DOM.weekHintText.textContent = `Creating entry for ${r.label}`;
-  DOM.weekHint.classList.remove("hidden");
-  DOM.formTitle.textContent = `Add Entry — ${r.label}`;
-  DOM.addFormCont.classList.remove("is-hidden");
-  scrollFormIntoView();
-};
-
-const resetForm = () => {
-  DOM.logForm.reset();
-  DOM.editId.value = "";
-  DOM.formTitle.textContent = "Create Custom Log Entry";
-  DOM.weekHint.classList.add("hidden");
-};
-
-const convertToBulletsHTML = (text) => {
-  if (!text) return "";
-  const lines = text.split("\n").filter((s) => s.trim());
-  if (lines.length === 0) return "";
-  return lines.map((s) => `<li>${s.trim()}</li>`).join("");
-};
-
-const convertToTicksHTML = (text) => {
-  if (!text) return "";
-  const sentences = text.split(/(?<=[.!?])\s+/).filter((s) => s.trim());
-  if (sentences.length === 0) return text;
-  return sentences
-    .map((s) => {
-      let c = s.trim();
-      if (!c.endsWith(".") && !c.endsWith("!") && !c.endsWith("?")) c += ".";
-      return `<li>${c}</li>`;
-    })
-    .join("");
-};
-
-function getRoleBadgeClass(role) {
-  if (role.includes("Product Management") || role.includes("Co-Product"))
-    return "role-badge role-badge-pm";
-  if (role.includes("Supervision") && !role.includes("Technical"))
-    return "role-badge role-badge-super";
-  return "role-badge role-badge-tech";
-}
-
-const getFilteredLogs = () =>
-  logsData.filter((log) => {
-    const s = searchTerm.toLowerCase();
-    const matchSearch = [log.date, log.client, log.workDone, log.comments].some(
-      (f) => f.toLowerCase().includes(s),
-    );
-    const matchRole =
-      roleFilter === "ALL" ||
-      (roleFilter === "TECH" && log.role.includes("Technical")) ||
-      (roleFilter === "SUPER" && log.role.includes("Supervision")) ||
-      (roleFilter === "PM" &&
-        (log.role.includes("Product Management") ||
-          log.role.includes("Co-Product")));
-    const logWeek = getWeekNumber(log.date);
-    const matchWeek = weekFilter === "ALL" || logWeek === parseInt(weekFilter);
-    return matchSearch && matchRole && matchWeek;
-  });
-
-const updateCounters = () => {
-  DOM.countAll.textContent = logsData.length;
-  DOM.countTech.textContent = logsData.filter((l) =>
-    l.role.includes("Technical"),
-  ).length;
-  DOM.countSuper.textContent = logsData.filter((l) =>
-    l.role.includes("Supervision"),
-  ).length;
-  DOM.countPM.textContent = logsData.filter(
-    (l) =>
-      l.role.includes("Product Management") || l.role.includes("Co-Product"),
-  ).length;
-};
-
-const renderApp = () => {
-  const filtered = getFilteredLogs();
-  updateCounters();
-
-  // ---- DASHBOARD CARDS ----
-  if (filtered.length === 0 && weekFilter === "ALL") {
-    DOM.logsList.innerHTML = `
-      <div class="no-results-box">
-        <i class="ri-search-eye-line"></i>
-        <p>No matching logs found</p>
-      </div>`;
-  } else {
-    const byWeek = {};
-    filtered.forEach((log) => {
-      const wk = getWeekNumber(log.date) || 0;
-      if (!byWeek[wk]) byWeek[wk] = [];
-      byWeek[wk].push(log);
-    });
-
-    if (weekFilter !== "ALL") {
-      const wNum = parseInt(weekFilter);
-      if (!byWeek[wNum]) byWeek[wNum] = [];
-    }
-
-    const weekNums = Object.keys(byWeek)
-      .map(Number)
-      .sort((a, b) => a - b);
-    let html = "";
-
-    weekNums.forEach((wk) => {
-      const r = getWeekRange(wk);
-      const logs = byWeek[wk];
-      const dateRange = r.label.split("—")[1].trim();
-
-      html += `<div class="week-group">
-        <div class="week-group-header has-entries">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <span class="week-badge">WEEK ${wk}</span>
-            <span class="week-date-range">${dateRange}</span>
+    <article class="entry" data-id="${l.id}">
+      <time datetime="${toInput(l.date)}"><b>${say(t, { day: "numeric" })}</b>${say(t, { weekday: "short" })}</time>
+      <div class="entry-in">
+        <header>
+          <h3>${esc(l.client)}</h3>
+          ${l.role ? `<span class="tag">${esc(l.role)}</span>` : ""}
+          <div class="entry-acts">
+            <button class="icon-btn" data-edit="${l.id}" aria-label="Edit entry"><i class="ri-pencil-line"></i></button>
+            <button class="icon-btn" data-delete="${l.id}" aria-label="Delete entry"><i class="ri-delete-bin-line"></i></button>
           </div>
-          <button class="week-add-btn" onclick="openWeekForm(${wk})">
-            <i class="ri-add-circle-line"></i><span>Add Entry</span>
-          </button>
-        </div>`;
-
-      if (logs.length === 0) {
-        html += `<div class="week-empty-box">
-          <i class="ri-inbox-line" style="font-size:1.5rem;display:block;margin-bottom:4px;color:var(--text-muted);"></i>
-          <p>No entries for this week</p>
-          <button class="week-empty-add-btn" onclick="openWeekForm(${wk})">
-            <i class="ri-add-line"></i> Add Entry for Week ${wk}
-          </button>
-        </div>`;
-      } else {
-        logs.forEach((log) => {
-          html += `
-          <div class="log-card">
-            <div class="log-card-header">
-              <div class="log-card-header-left">
-                <span class="log-date-badge">${log.date}</span>
-                <span class="log-client-name">${log.client}</span>
-              </div>
-              <div class="log-card-header-right">
-                <span class="${getRoleBadgeClass(log.role)}">${log.role}</span>
-                <div class="log-card-actions">
-                  <button class="log-action-btn edit" onclick="editLog('${log.id}')"><i class="ri-edit-2-line"></i></button>
-                  <button class="log-action-btn delete" onclick="deleteLog('${log.id}')"><i class="ri-delete-bin-5-line"></i></button>
-                </div>
-              </div>
-            </div>
-            <div class="log-card-body">
-              <div>
-                <div class="log-section-label tasks">
-                  <i class="ri-tools-line"></i> Tasks Accomplished
-                </div>
-                <p class="log-tasks-text">${log.workDone}</p>
-              </div>
-              <div class="log-reflect-col">
-                <div class="log-section-label reflect">
-                  <i class="ri-book-open-line"></i> Reflective Log
-                </div>
-                <p class="log-reflect-text">"${log.comments}"</p>
-              </div>
-            </div>
-          </div>`;
-        });
-      }
-      html += `</div>`;
-    });
-
-    if (weekFilter === "ALL" && searchTerm === "" && roleFilter === "ALL") {
-      const populatedWeeks = new Set(weekNums);
-      for (let w = 1; w <= TOTAL_WEEKS; w++) {
-        if (!populatedWeeks.has(w)) {
-          const r = getWeekRange(w);
-          const dateRange = r.label.split("—")[1].trim();
-          html += `<div class="week-group">
-            <div class="week-group-header">
-              <div style="display:flex;align-items:center;gap:12px;">
-                <span class="week-badge empty">WEEK ${w}</span>
-                <span class="week-date-range empty">${dateRange}</span>
-              </div>
-              <button class="week-add-btn empty" onclick="openWeekForm(${w})">
-                <i class="ri-add-circle-line"></i><span>Add Entry</span>
-              </button>
-            </div>
-            <div class="week-empty-box" style="padding:16px 20px;">
-              <p>No entries — click Add Entry to fill this week</p>
-            </div>
-          </div>`;
-        }
-      }
-    }
-
-    DOM.logsList.innerHTML = html;
-  }
-
-  // ---- A4 PREVIEW ----
-  DOM.dynamicPagesContainer.innerHTML = "";
-
-  const previewLogs =
-    weekFilter === "ALL"
-      ? logsData
-      : logsData.filter((l) => getWeekNumber(l.date) === parseInt(weekFilter));
-
-  const byWeekPreview = {};
-  previewLogs.forEach((log) => {
-    const wk = getWeekNumber(log.date) || 0;
-    if (!byWeekPreview[wk]) byWeekPreview[wk] = [];
-    byWeekPreview[wk].push(log);
-  });
-
-  function buildSignatureHTML(currentWeek, allWeeks) {
-    const mode = document.getElementById("signature-mode")
-      ? document.getElementById("signature-mode").value
-      : "last";
-    const isLastWeek = currentWeek === allWeeks[allWeeks.length - 1];
-    const sigBlock = `
-      <div class="signature-block" contenteditable="true">
-        <div class="sig-field">
-          <div class="sig-line"></div>
-          <span class="sig-label">Student Signature</span>
+        </header>
+        <div class="entry-cols">
+          <div><h4>Work done</h4><ul>${linesOf(l.workDone).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+          <div><h4>What I learned</h4><ul class="ticked">${sentencesOf(l.comments).map((x) => `<li><i class="ri-check-line"></i>${esc(x)}</li>`).join("")}</ul></div>
         </div>
-        <div class="sig-field-right">
-          <div class="sig-line"></div>
-          <span class="sig-label">Supervisor Sign-off</span>
-        </div>
-      </div>`;
-    if (mode === "none") return "";
-    if (mode === "every") return sigBlock;
-    if (mode === "last" && isLastWeek) return sigBlock;
-    return "";
-  }
-
-  const allWeeks =
-    weekFilter === "ALL"
-      ? Array.from({ length: TOTAL_WEEKS }, (_, i) => i + 1)
-      : [parseInt(weekFilter)];
-
-  allWeeks.forEach((wk) => {
-    const r = getWeekRange(wk);
-    const weekLogs = byWeekPreview[wk] || [];
-    const sheet = document.createElement("div");
-    sheet.className = "a4-sheet-continuous";
-    const isEmptyWeek = weekLogs.length === 0;
-
-    let rowsHTML = "";
-    if (isEmptyWeek) {
-      rowsHTML = `<tr><td style="height:60px;" contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td></tr>`;
-    } else {
-      rowsHTML = weekLogs
-        .map(
-          (log) => `
-        <tr>
-          <td style="padding:10px 8px;vertical-align:top;font-weight:700;font-size:11px;white-space:nowrap;" contenteditable="true">${log.date}</td>
-          <td style="padding:10px 8px;vertical-align:top;" contenteditable="true">
-            <div style="font-size:11px;color:#000;font-weight:400;margin-bottom:4px;">${log.client} (${log.role})</div>
-            <ul style="list-style:disc;padding-left:18px;margin:0;font-size:11px;">${convertToBulletsHTML(log.workDone)}</ul>
-          </td>
-          <td style="padding:10px 8px;vertical-align:top;font-size:11px;line-height:1.5;" contenteditable="true">
-            <ul class="tick-list">${convertToTicksHTML(log.comments)}</ul>
-          </td>
-        </tr>`,
-        )
-        .join("");
-    }
-
-    sheet.innerHTML = `
-      <div class="a4-inner-content">
-        <div>
-          <div style="background:#fff;color:#000;border:1.5px solid #000;border-bottom:none;padding:10px 14px;font-size:11px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center;">
-            <span>WEEK ${wk}</span>
-            <span style="font-weight:500;font-size:10px;">${r.label.split("—")[1].trim()}</span>
-          </div>
-          <table class="log-table">
-            <thead>
-              <tr>
-                <th style="width:13%;text-align:left;">Date</th>
-                <th style="width:43%;text-align:left;">Work Accomplished / Tasks</th>
-                <th style="width:44%;text-align:left;">Academic Learning Reflections</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHTML}</tbody>
-          </table>
-          <div class="week-copy-bar no-print">
-            <button class="week-copy-btn" onclick="copyWeekToClipboard(${wk})">
-              <i class="ri-clipboard-line"></i> Copy Week ${wk} for Docs
-            </button>
-          </div>
-        </div>
-        ${buildSignatureHTML(wk, allWeeks)}
-      </div>`;
-
-    DOM.dynamicPagesContainer.appendChild(sheet);
-  });
-};
-
-// ===================== EVENT LISTENERS =====================
-DOM.searchInput.addEventListener("input", (e) => {
-  searchTerm = e.target.value;
-  renderApp();
-});
-DOM.weekFilterSel.addEventListener("change", (e) => {
-  weekFilter = e.target.value;
-  renderApp();
-});
-
-DOM.roleBtns.forEach((btn) =>
-  btn.addEventListener("click", (e) => {
-    DOM.roleBtns.forEach((b) => b.classList.remove("active"));
-    e.currentTarget.classList.add("active");
-    roleFilter = e.currentTarget.getAttribute("data-role");
-    renderApp();
-  }),
-);
-
-const switchTab = (tab) => {
-  if (tab === "gen") {
-    DOM.viewGen.classList.remove("hidden");
-    DOM.viewPrev.classList.add("hidden");
-    DOM.tabGen.classList.add("active");
-    DOM.tabPrev.classList.remove("active");
-  } else {
-    DOM.viewPrev.classList.remove("hidden");
-    DOM.viewGen.classList.add("hidden");
-    DOM.tabPrev.classList.add("active");
-    DOM.tabGen.classList.remove("active");
-  }
-};
-
-DOM.tabGen.addEventListener("click", () => switchTab("gen"));
-DOM.tabPrev.addEventListener("click", () => switchTab("prev"));
-
-DOM.btnShowAdd.addEventListener("click", () => {
-  resetForm();
-  DOM.addFormCont.classList.remove("is-hidden");
-  scrollFormIntoView();
-});
-
-const closeForm = () => {
-  DOM.addFormCont.classList.add("is-hidden");
-  resetForm();
-};
-DOM.btnCancel.addEventListener("click", closeForm);
-DOM.btnCancelBottom.addEventListener("click", closeForm);
-
-DOM.fontSelector.addEventListener("change", (e) => {
-  const pc = document.getElementById("print-canvas");
-  pc.className = e.target.value + " print-canvas";
-});
-
-// ===================== PRINT HANDLING =====================
-function prepareForPrint() {
-  const wasHidden = DOM.viewPrev.classList.contains("hidden");
-  if (wasHidden) {
-    DOM.viewPrev.classList.remove("hidden");
-  }
-  renderApp();
-  return wasHidden;
+      </div>
+    </article>`;
 }
 
-function restoreAfterPrint(wasHidden) {
-  if (wasHidden) {
-    DOM.viewPrev.classList.add("hidden");
-  }
+const addBtn = (w, label = "Add entry") => `<button class="btn btn-clear neu neu-glass" data-add="${w}"><i class="ri-add-line"></i>${label}</button>`;
+
+function weekHTML(w, logs) {
+  const head = `<header class="week-head"><h2>${w ? `Week ${w}` : "Other dates"}</h2><p>${w ? store.weekLabel(w) : "Outside your attachment period"}</p>${w ? addBtn(w) : ""}</header>`;
+  return `<section class="week">${head}${logs.length ? logs.map(entryHTML).join("") : `<p class="nothing">Nothing written for this week.</p>`}</section>`;
 }
 
-window.onbeforeprint = () => {
-  prepareForPrint();
-};
-
-window.onafterprint = () => {
-  const onDashboard = DOM.tabGen.classList.contains("active");
-  restoreAfterPrint(onDashboard);
-};
-
-DOM.btnPrint.addEventListener("click", () => {
-  prepareForPrint();
-  setTimeout(() => window.print(), 80);
-});
-
-DOM.btnCopy.addEventListener("click", () => {
-  const filt = getFilteredLogs();
-  let text = "Week\tDate\tClient & Role\tWork Done\tReflections\n";
-  filt.forEach((l) => {
-    text += `Week ${getWeekNumber(l.date)}\t${l.date}\t${l.client} (${l.role})\t${l.workDone}\t${l.comments}\n`;
-  });
-  const el = document.createElement("textarea");
-  el.value = text;
-  document.body.appendChild(el);
-  el.select();
-  document.execCommand("copy");
-  document.body.removeChild(el);
-  document.getElementById("icon-copy").className = "ri-checkbox-circle-fill";
-  document.getElementById("text-copy").textContent = "Data Table Copied!";
-  setTimeout(() => {
-    document.getElementById("icon-copy").className = "ri-clipboard-line";
-    document.getElementById("text-copy").textContent = "Copy Records";
-  }, 2500);
-});
-
-DOM.btnDownload.addEventListener("click", () => {
-  const filt = getFilteredLogs();
-  const headers = [
-    "Week",
-    "Date",
-    "Client",
-    "Role",
-    "Work Done / Tasks",
-    "Comments",
-  ];
-  const rows = filt.map((l) => [
-    `"Week ${getWeekNumber(l.date)}"`,
-    `"${l.date}"`,
-    `"${l.client.replace(/"/g, '""')}"`,
-    `"${l.role}"`,
-    `"${l.workDone.replace(/"/g, '""')}"`,
-    `"${l.comments.replace(/"/g, '""')}"`,
-  ]);
-  const csv =
-    "data:text/csv;charset=utf-8," +
-    [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-  const a = document.createElement("a");
-  a.href = encodeURI(csv);
-  a.download = "LogBook_Export.csv";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-});
-
-document.getElementById("btn-copy-docs").addEventListener("click", function () {
+function drawList() {
+  const found = store.logs.filter(matches);
+  const map = store.byWeek(found);
+  const filtering = ui.role || ui.search;
+  const now = store.currentWeek();
+  const last = Math.min(now, store.setup.totalWeeks);
   let html = "";
-  const allWeekNums = [...new Set(logsData.map((l) => getWeekNumber(l.date)))]
-    .filter(Boolean)
-    .sort((a, b) => a - b);
-  allWeekNums.forEach((wk) => {
-    const r = getWeekRange(wk);
-    const weekLogs = logsData.filter((l) => getWeekNumber(l.date) === wk);
-    html += `<p><strong>WEEK ${wk} — ${r.label.split("—")[1].trim()}</strong></p>${buildTableHTML(weekLogs)}<p>&nbsp;</p>`;
-  });
-  copyHTMLToClipboard(html, this, "Full Logbook");
+
+  if (ui.week) {
+    html = `<button class="back" data-week="${ui.week}"><i class="ri-arrow-left-line"></i>All weeks</button>` + weekHTML(ui.week, map.get(ui.week) || []);
+  } else if (!store.logs.length) {
+    html = `<div class="empty">${$(".rail-logo").innerHTML}<h2>Your first page is blank</h2><p>Write down what you did today and what you learned. Two minutes is enough.</p>${`<button class="btn btn-blue" data-act="new"><i class="ri-add-line"></i>Write the first entry</button>`}</div>`;
+  } else if (!found.length) {
+    html = `<div class="empty"><h2>No entries match</h2><p>Try another word or role.</p><button class="btn btn-clear neu neu-glass" data-act="clear">Clear the search</button></div>`;
+  } else {
+    // Newest week first, because that is the one being written. Missed weeks are one slim line each
+    const top = Math.max(last, ...map.keys());
+    for (let w = top; w >= 1; w--) {
+      const logs = map.get(w);
+      if (logs) html += weekHTML(w, logs);
+      else if (!filtering && w <= last) html += `<div class="gap-line${w === now ? " is-now" : ""}"><p><b>Week ${w}</b>${w === now ? "This week" : "Missed"}<span>${store.weekLabel(w)}</span></p>${addBtn(w, w === now ? "Write it" : "Fill it in")}</div>`;
+    }
+    if (map.has(0)) html += weekHTML(0, map.get(0));
+  }
+  $("#list").innerHTML = html;
+}
+
+// ===================== LOG BOOK =====================
+function fitPages() {
+  // The pages are always true A4. On a small screen they are zoomed out to fit
+  const fit = (box, max) => { if (box.clientWidth) box.style.setProperty("--zoom", Math.min(max, box.clientWidth / 794)); };
+  fit($("#desk"), 1);
+  fit($(".cover-live"), 1);
+}
+
+function drawBook() {
+  const { setup } = store;
+  const map = store.byWeek();
+  if (ui.bookWeek > setup.totalWeeks) ui.bookWeek = 0;
+  $("#book-week").innerHTML = `<option value="0">Full book</option>` + Array.from({ length: setup.totalWeeks }, (_, i) => `<option value="${i + 1}">Week ${i + 1}${map.has(i + 1) ? "" : " (empty)"}</option>`).join("");
+  $("#book-week").value = ui.bookWeek;
+  $("#opt-font").value = setup.font;
+  $("#opt-signature").value = setup.signature;
+  $("#opt-margin").value = setup.pageMargin;
+  $("#opt-empty").checked = setup.emptyWeeks;
+  const desk = $("#desk");
+  desk.dataset.font = setup.font;
+  desk.style.setProperty("--margin", `${setup.pageMargin}px`);
+  desk.innerHTML = bookHTML(ui.bookWeek);
+  fitPages();
+}
+
+// What is typed on a page goes back into the entry, so both views always agree
+let pageTimer;
+$("#desk").addEventListener("input", (e) => {
+  const cell = e.target.closest("[data-id]");
+  const log = cell && store.logs.find((l) => l.id === cell.dataset.id);
+  if (!log) return;
+  const part = cell.dataset.part;
+  log.sheet = { ...log.sheet, [part]: cleanHTML(cell.innerHTML) };
+  log[part === "work" ? "workDone" : "comments"] = linesOf(cell.innerText).join("\n");
+  clearTimeout(pageTimer);
+  pageTimer = setTimeout(() => { pageTimer = 0; save(); }, 400);
+});
+$("#desk").addEventListener("paste", (e) => {
+  if (!e.target.closest("[contenteditable]")) return;
+  e.preventDefault();
+  document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+});
+window.addEventListener("pagehide", () => { if (pageTimer) store.save(); });
+
+$$("[data-format]").forEach((b) => {
+  b.addEventListener("mousedown", (e) => e.preventDefault()); // keep the text selected
+  b.addEventListener("click", () => document.execCommand(b.dataset.format));
 });
 
-// ===================== COVER PAGE SETTINGS =====================
-const COVER_STORAGE_KEY = "hm_cover_settings_v1";
+const option = (id, key, read) => $(id).addEventListener("input", (e) => {
+  store.setup[key] = read(e.target);
+  store.save();
+  drawBook();
+});
+option("#opt-font", "font", (el) => el.value);
+option("#opt-signature", "signature", (el) => el.value);
+option("#opt-margin", "pageMargin", (el) => +el.value);
+option("#opt-empty", "emptyWeeks", (el) => el.checked);
+$("#book-week").addEventListener("change", (e) => { ui.bookWeek = +e.target.value; drawBook(); });
 
-const coverFields = {
-  name: { inputId: "cover-name", displayId: "cover-display-name", default: "" },
-  number: {
-    inputId: "cover-number",
-    displayId: "cover-display-number",
-    default: "",
+// ===================== DETAILS =====================
+function drawCover() {
+  $("#cover-live").innerHTML = coverHTML(store.setup);
+  fitPages();
+}
+
+function drawDetails() {
+  $$("[data-set]").forEach((el) => {
+    const v = store.setup[el.dataset.set] ?? "";
+    el.value = el.type === "date" ? toInput(v) : v;
+  });
+  $$("[data-clear]").forEach((b) => { b.hidden = !store.setup[b.dataset.clear]; });
+  drawCover();
+}
+
+$("#setup").addEventListener("submit", (e) => e.preventDefault());
+$("#setup").addEventListener("input", (e) => {
+  const key = e.target.dataset.set;
+  if (!key) return;
+  let v = e.target.value;
+  if (key === "startDate") { v = fromInput(v); if (Number.isNaN(toUTC(v))) return; }
+  if (key === "totalWeeks") { v = Math.round(+v); if (!(v >= 1 && v <= 104)) return; }
+  if (key === "crestSize") v = +v;
+  store.setup[key] = v;
+  save();
+  drawCover();
+  drawBanner();
+});
+
+// Pictures are made smaller before saving, so they never fill the browser's storage
+function shrink(file) {
+  return new Promise((done, fail) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round((img.naturalWidth || 640) * k));
+      c.height = Math.max(1, Math.round((img.naturalHeight || 640) * k));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      done(c.toDataURL("image/png"));
+    };
+    img.onerror = fail;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+$$("[data-image]").forEach((input) => input.addEventListener("change", async () => {
+  const file = input.files[0];
+  input.value = "";
+  if (!file) return;
+  try {
+    store.setup[input.dataset.image] = await shrink(file);
+    if (save()) toast("Picture added to the cover");
+  } catch (e) {
+    toast("That file isn't a picture this browser can open");
+  }
+  drawDetails();
+}));
+
+// ===================== WRITING AN ENTRY =====================
+function showWeekHint() {
+  const date = fromInput($("#in-date").value);
+  const w = Number.isNaN(toUTC(date)) ? null : store.weekOf(date);
+  $("#entry-week").textContent = w === null ? "" : w ? `Goes in week ${w}, ${store.weekLabel(w)}` : "This date is outside your attachment period";
+}
+$("#in-date").addEventListener("input", showWeekHint);
+
+function openEntry(log, week) {
+  ui.editing = log ? log.id : null;
+  const now = store.currentWeek();
+  const date = log ? log.date : fromUTC(week && week !== now ? store.weekRange(week).start : todayUTC());
+  $("#entry-title").textContent = log ? "Edit entry" : "New entry";
+  $("#in-date").value = toInput(date);
+  $("#in-role").value = log ? log.role : "";
+  $("#in-client").value = log ? log.client : store.setup.company;
+  $("#in-work").value = log ? log.workDone : "";
+  $("#in-learn").value = log ? log.comments : "";
+  const options = (key) => [...new Set(store.logs.map((l) => l[key]).filter(Boolean))].map((v) => `<option value="${esc(v)}">`).join("");
+  $("#roles").innerHTML = options("role");
+  $("#clients").innerHTML = options("client");
+  showWeekHint();
+  $("#dlg-entry").showModal();
+  if (!log && matchMedia("(pointer: fine)").matches) $("#in-work").focus();
+}
+
+$("#entry-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const old = store.logs.find((l) => l.id === ui.editing);
+  const log = {
+    id: old ? old.id : `e${Date.now()}`,
+    date: fromInput($("#in-date").value),
+    client: $("#in-client").value.trim(),
+    role: $("#in-role").value.trim(),
+    workDone: $("#in-work").value.trim(),
+    comments: $("#in-learn").value.trim(),
+    timestamp: old ? old.timestamp : Date.now(),
+  };
+  // Keep bold and italics from the page only where the words didn't change
+  const sheet = {};
+  if (old?.sheet?.work && old.workDone === log.workDone) sheet.work = old.sheet.work;
+  if (old?.sheet?.learn && old.comments === log.comments) sheet.learn = old.sheet.learn;
+  if (Object.keys(sheet).length) log.sheet = sheet;
+
+  store.logs = old ? store.logs.map((l) => (l === old ? log : l)) : [...store.logs, log];
+  ui.search = ui.role = $("#search").value = "";
+  if (ui.week && ui.week !== store.weekOf(log.date)) ui.week = 0;
+  const saved = save();
+  $("#dlg-entry").close();
+  drawAll();
+  if (saved) toast(old ? "Entry updated" : "Entry saved");
+  turnPage();
+  const card = $(`.entry[data-id="${log.id}"]`);
+  if (card) { card.scrollIntoView({ block: "center" }); card.classList.add("fresh"); }
+});
+
+// The logo turns its page each time something is saved
+function turnPage() {
+  $$(".rail-logo .mark, .banner .mark").forEach((m) => {
+    m.classList.remove("turn");
+    void m.getBoundingClientRect();
+    m.classList.add("turn");
+  });
+}
+
+// ===================== ACTIONS =====================
+function sure(title, message, yes) {
+  const d = $("#dlg-sure");
+  $("#sure-title").textContent = title;
+  $("#sure-text").textContent = message;
+  $("#sure-yes").textContent = yes;
+  d.returnValue = "no";
+  d.showModal();
+  return new Promise((done) => d.addEventListener("close", () => done(d.returnValue === "yes"), { once: true }));
+}
+
+const hasOwnWork = () => store.logs.some((l) => !/^demo_/.test(l.id));
+const resetFilters = () => { Object.assign(ui, { week: 0, role: "", search: "", bookWeek: 0 }); $("#search").value = ""; };
+
+const actions = {
+  new: () => openEntry(null, ui.week),
+  export: () => $("#dlg-export").showModal(),
+  clear: () => { resetFilters(); drawAll(); },
+  theme: () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* not saved, still works */ }
+    drawTheme();
   },
-  degree: {
-    inputId: "cover-degree",
-    displayId: "cover-display-degree",
-    default: "",
+  print: () => { if (ui.view !== "book") { ui.bookWeek = 0; go("book"); } setTimeout(() => window.print(), 120); },
+  docs: async () => toast(await copyRich(docsHTML(), plainText()) ? "Copied. Paste it in Word or Google Docs" : "This browser blocked copying"),
+  copy: async () => {
+    try { await navigator.clipboard.writeText(plainText()); toast("Table copied"); } catch (e) { toast("This browser blocked copying"); }
   },
-  industrialSup: {
-    inputId: "cover-industrial-sup",
-    displayId: "cover-display-industrial",
-    default: "",
+  csv: () => { download(`${fileStem()}.csv`, csvText(), "text/csv"); toast("Spreadsheet downloaded"); },
+  backup: () => { download(`${fileStem()}-backup.json`, backupText(), "application/json"); toast("Backup saved. Keep the file somewhere safe"); },
+  restore: () => $("#in-backup").click(),
+  fresh: async () => {
+    if (hasOwnWork() && !(await sure("Start a new log book?", `This clears your ${plural(store.logs.length, "entry", "entries")} and your details. Save a backup file first if you may need them.`, "Clear and start"))) return;
+    const undo = store.snapshot();
+    store.startFresh();
+    resetFilters();
+    save();
+    go("details");
+    drawAll();
+    toast("Fresh log book. Add your details first", undo);
   },
-  academicSup: {
-    inputId: "cover-academic-sup",
-    displayId: "cover-display-academic",
-    default: "",
-  },
-  company: {
-    inputId: "cover-company",
-    displayId: "cover-display-company",
-    default: "",
-  },
-  location: {
-    inputId: "cover-location",
-    displayId: "cover-display-location",
-    default: "",
+  demo: async () => {
+    if (hasOwnWork() && !(await sure("Show the demo?", "The demo replaces your entries and details. Save a backup file first if you may need them.", "Show the demo"))) return;
+    const undo = store.snapshot();
+    store.loadDemo();
+    resetFilters();
+    save();
+    go("entries");
+    drawAll();
+    toast("Showing the demo", undo);
   },
 };
 
-function getSavedCover() {
+$("#in-backup").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const undo = store.snapshot();
   try {
-    return JSON.parse(localStorage.getItem(COVER_STORAGE_KEY) || "{}");
-  } catch (e) {
-    return {};
+    const raw = await file.text();
+    if (hasOwnWork() && !(await sure("Open this backup?", "It replaces the entries and details that are here now.", "Open backup"))) return;
+    readBackup(raw);
+    resetFilters();
+    save();
+    go("entries");
+    drawAll();
+    toast(`Backup opened, ${plural(store.logs.length, "entry", "entries")}`, undo);
+  } catch (err) {
+    store.restore(undo);
+    toast("That isn't a Log Book Maker backup file");
   }
-}
-
-function loadCoverSettings() {
-  const saved = getSavedCover();
-  Object.entries(coverFields).forEach(([key, field]) => {
-    const input = document.getElementById(field.inputId);
-    const display = document.getElementById(field.displayId);
-    const val = saved[key] || field.default;
-    if (input) input.value = val;
-    if (display) display.textContent = val;
-  });
-  if (saved.crestSrc) showCrestImage(saved.crestSrc);
-  if (saved.logoSrc) showLogoImage(saved.logoSrc);
-  const size = saved.crestSize || 160;
-  applyCrestSize(size);
-}
-
-function showCrestImage(src) {
-  const coverImg = document.getElementById("cover-crest-img");
-  const placeholder = document.getElementById("cover-crest-placeholder");
-  const thumb = document.getElementById("crest-thumb");
-  const icon = document.getElementById("crest-icon");
-  const label = document.getElementById("crest-label");
-  coverImg.src = src;
-  coverImg.style.display = "block";
-  placeholder.style.display = "none";
-  thumb.src = src;
-  thumb.style.display = "block";
-  if (icon) icon.style.display = "none";
-  if (label) label.textContent = "Change";
-}
-
-function showLogoImage(src) {
-  const coverImg = document.getElementById("cover-logo-img");
-  const placeholder = document.getElementById("cover-logo-placeholder");
-  const thumb = document.getElementById("logo-thumb");
-  const icon = document.getElementById("logo-icon");
-  const label = document.getElementById("logo-label");
-  coverImg.src = src;
-  coverImg.style.display = "block";
-  placeholder.style.display = "none";
-  thumb.src = src;
-  thumb.style.display = "block";
-  if (icon) icon.style.display = "none";
-  if (label) label.textContent = "Change";
-}
-
-function applyCrestSize(size) {
-  const coverImg = document.getElementById("cover-crest-img");
-  const slider = document.getElementById("crest-size-slider");
-  const label = document.getElementById("crest-size-value");
-  coverImg.style.width = size + "px";
-  coverImg.style.height = size + "px";
-  if (slider) slider.value = size;
-  if (label) label.textContent = size + "px";
-}
-
-function saveCoverSettings() {
-  const saved = getSavedCover();
-  Object.entries(coverFields).forEach(([key, field]) => {
-    const input = document.getElementById(field.inputId);
-    if (input) saved[key] = input.value;
-  });
-  localStorage.setItem(COVER_STORAGE_KEY, JSON.stringify(saved));
-}
-
-Object.entries(coverFields).forEach(([key, field]) => {
-  const input = document.getElementById(field.inputId);
-  const display = document.getElementById(field.displayId);
-  if (!input) return;
-  input.addEventListener("input", () => {
-    if (display) display.textContent = input.value || field.default;
-    saveCoverSettings();
-  });
 });
 
-const crestSlider = document.getElementById("crest-size-slider");
-if (crestSlider) {
-  crestSlider.addEventListener("input", () => {
-    const size = parseInt(crestSlider.value);
-    applyCrestSize(size);
-    const saved = getSavedCover();
-    saved.crestSize = size;
-    localStorage.setItem(COVER_STORAGE_KEY, JSON.stringify(saved));
-  });
-}
-
-function wireImageUpload(inputId, storageKey, showFn) {
-  const input = document.getElementById(inputId);
-  if (!input) return;
-  input.addEventListener("change", (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const src = ev.target.result;
-      showFn(src);
-      const saved = getSavedCover();
-      saved[storageKey] = src;
-      localStorage.setItem(COVER_STORAGE_KEY, JSON.stringify(saved));
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-const sigModeEl = document.getElementById("signature-mode");
-if (sigModeEl) sigModeEl.addEventListener("change", () => renderApp());
-
-wireImageUpload("upload-crest", "crestSrc", showCrestImage);
-wireImageUpload("upload-logo", "logoSrc", showLogoImage);
-
-const marginSlider = document.getElementById("margin-slider");
-const marginValueLabel = document.getElementById("margin-value");
-
-function applyMargin(val) {
-  document.documentElement.style.setProperty("--page-margin", val + "px");
-  if (marginValueLabel) marginValueLabel.textContent = val + "px";
-  if (marginSlider) marginSlider.value = val;
-}
-
-if (marginSlider) {
-  marginSlider.addEventListener("input", () => {
-    const val = parseInt(marginSlider.value);
-    applyMargin(val);
-    const saved = getSavedCover();
-    saved.pageMargin = val;
-    localStorage.setItem(COVER_STORAGE_KEY, JSON.stringify(saved));
-  });
-}
-
-const savedMargin = getSavedCover().pageMargin;
-if (savedMargin) applyMargin(savedMargin);
-
-function scaleA4Sheets() {
-  if (window.innerWidth > 768) {
-    // Reset any previously applied mobile scaling
-    document
-      .querySelectorAll(".a4-sheet, .a4-sheet-continuous")
-      .forEach((sheet) => {
-        sheet.style.transform = "";
-        sheet.style.marginBottom = "";
-        sheet.style.transformOrigin = "";
-      });
-    return;
+document.addEventListener("click", (e) => {
+  const hit = (s) => e.target.closest(s);
+  let el;
+  if ((el = hit("[data-act]"))) {
+    el.closest("dialog")?.close();
+    actions[el.dataset.act]();
+  } else if (hit("[data-close]")) {
+    hit("dialog").close();
+  } else if ((el = hit("[data-week]"))) {
+    const w = +el.dataset.week;
+    ui.week = ui.week === w ? 0 : w;
+    drawBanner();
+    drawList();
+    $(".panel").scrollTo({ top: 0 });
+  } else if ((el = hit("[data-role]"))) {
+    ui.role = el.dataset.role;
+    drawChips();
+    drawList();
+  } else if ((el = hit("[data-add]"))) {
+    openEntry(null, +el.dataset.add);
+  } else if ((el = hit("[data-edit]"))) {
+    openEntry(store.logs.find((l) => l.id === el.dataset.edit));
+  } else if ((el = hit("[data-delete]"))) {
+    const undo = store.snapshot();
+    store.logs = store.logs.filter((l) => l.id !== el.dataset.delete);
+    save();
+    drawAll();
+    toast("Entry deleted", undo);
+  } else if ((el = hit("[data-clear]"))) {
+    store.setup[el.dataset.clear] = "";
+    save();
+    drawDetails();
+  } else if (e.target.tagName === "DIALOG" && e.target.id !== "dlg-entry") {
+    e.target.close(); // a click on the dark part closes it, except while writing
   }
-
-  const available = window.innerWidth - 20;
-  const scale = available / 794;
-
-  document
-    .querySelectorAll(".a4-sheet, .a4-sheet-continuous")
-    .forEach((sheet) => {
-      sheet.style.transformOrigin = "top left";
-      sheet.style.transform = `scale(${scale})`;
-      sheet.style.marginBottom = `${1123 * scale - 1123}px`;
-    });
-}
-
-// Run on load, tab switch, and resize
-scaleA4Sheets();
-window.addEventListener("resize", scaleA4Sheets);
-
-// Also run when the Logbook View tab is clicked
-// (sheets may not exist in DOM until tab is activated)
-document.querySelectorAll(".tab-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    setTimeout(scaleA4Sheets, 50); // slight delay for DOM render
-  });
 });
 
-loadCoverSettings();
-initData();
+$("#search").addEventListener("input", (e) => { ui.search = e.target.value.trim().toLowerCase(); drawList(); });
+
+// ===================== MOVING BETWEEN VIEWS =====================
+function go(view) {
+  if (location.hash !== `#${view}`) history.pushState(null, "", `#${view}`);
+  show();
+}
+
+function show() {
+  const want = location.hash.slice(1);
+  ui.view = ["entries", "book", "details"].includes(want) ? want : "entries";
+  document.body.dataset.view = ui.view;
+  $$(".view").forEach((v) => { v.hidden = v.id !== `view-${ui.view}`; });
+  $$("[data-go]").forEach((a) => (a.dataset.go === ui.view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  $(".panel").scrollTo({ top: 0 });
+  window.scrollTo(0, 0);
+  drawAll();
+}
+
+function drawTheme() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  $(".banner-icon i").className = dark ? "ri-sun-line" : "ri-moon-line";
+  $('meta[name="theme-color"]').content = dark ? "#09132F" : "#F5F6FA";
+}
+
+function drawAll() {
+  $("#demo-note").hidden = !store.demo;
+  drawBanner();
+  if (ui.view === "entries") { drawChips(); drawList(); }
+  if (ui.view === "book") drawBook();
+  if (ui.view === "details") drawDetails();
+}
+
+window.addEventListener("popstate", show);
+window.addEventListener("hashchange", show);
+window.addEventListener("resize", fitPages);
+// Ctrl+P from any view prints the book, not the screen
+window.addEventListener("beforeprint", () => { if (ui.view !== "book") { ui.bookWeek = 0; drawBook(); } });
+
+// ===================== START =====================
+store.load();
+drawTheme();
+show();
+setTimeout(() => {
+  $("#intro").classList.add("gone");
+  try { sessionStorage.setItem("lbm_seen", "1"); } catch (e) { /* the intro just plays again */ }
+}, document.documentElement.classList.contains("seen") || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1900);
+
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");

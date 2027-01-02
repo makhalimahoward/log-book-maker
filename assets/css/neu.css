@@ -1,0 +1,81 @@
+/* =====================================================================
+   Fonts, icons and the neu-glass recipe (neumorphism + glassmorphism),
+   Howie's signature style, same values as Churn404 and the portfolio.
+   ===================================================================== */
+
+/* ========== 1. FONTS, kept in the project so the app works offline ========== */
+@font-face { font-family: "Manrope"; font-weight: 200 800; font-display: swap; src: url("../fonts/manrope.woff2") format("woff2"); }
+@font-face { font-family: "Varela Round"; font-weight: 400; font-display: swap; src: url("../fonts/varela-round.woff2") format("woff2"); }
+@font-face { font-family: "remixicon"; font-display: block; src: url("../fonts/remixicon.woff2") format("woff2"); }
+
+/* ========== 2. REMIX ICONS, only the ones used here. To add one, subset the font again ========== */
+[class^="ri-"], [class*=" ri-"] { font-family: "remixicon" !important; font-style: normal; font-weight: 400; line-height: 1; -webkit-font-smoothing: antialiased; }
+.ri-add-line::before { content: "\ea13"; }
+.ri-arrow-left-line::before { content: "\ea60"; }
+.ri-bold::before { content: "\ead1"; }
+.ri-book-open-line::before { content: "\eadb"; }
+.ri-building-2-line::before { content: "\eb09"; }
+.ri-building-line::before { content: "\eb0f"; }
+.ri-calendar-2-line::before { content: "\eb21"; }
+.ri-check-line::before { content: "\eb7b"; }
+.ri-close-line::before { content: "\eb99"; }
+.ri-delete-bin-line::before { content: "\ec2a"; }
+.ri-download-cloud-2-line::before { content: "\ec56"; }
+.ri-edit-line::before { content: "\ec86"; }
+.ri-eraser-line::before { content: "\ec9f"; }
+.ri-file-copy-line::before { content: "\ecd5"; }
+.ri-file-excel-2-line::before { content: "\ecdd"; }
+.ri-file-word-2-line::before { content: "\ed1b"; }
+.ri-flask-line::before { content: "\ed3f"; }
+.ri-github-line::before { content: "\edcb"; }
+.ri-graduation-cap-line::before { content: "\f333"; }
+.ri-id-card-line::before { content: "\f4e8"; }
+.ri-image-line::before { content: "\ee4b"; }
+.ri-italic::before { content: "\ee6b"; }
+.ri-lock-line::before { content: "\eece"; }
+.ri-moon-line::before { content: "\ef75"; }
+.ri-pencil-line::before { content: "\efe0"; }
+.ri-printer-line::before { content: "\f029"; }
+.ri-quill-pen-line::before { content: "\f04a"; }
+.ri-search-line::before { content: "\f0d1"; }
+.ri-share-forward-line::before { content: "\f0fd"; }
+.ri-sun-line::before { content: "\f1bf"; }
+.ri-underline::before { content: "\f244"; }
+.ri-upload-cloud-2-line::before { content: "\f24c"; }
+.ri-user-3-line::before { content: "\f256"; }
+
+/* ========== 3. NEU-GLASS ========== */
+:root {
+    --shadow-light: #ffffffe6;
+    --shadow-dark: #0000003a;
+    --glass-border: #ffffff99;
+    --glass-card: linear-gradient(135deg, #ffffff8c, #ffffff26);
+    --neu-rim: #fff;
+    --neu-dip: #00000010;
+}
+
+[data-theme="dark"] {
+    --shadow-light: #3c64a040;
+    --shadow-dark: #00000088;
+    --glass-border: #ffffff14;
+    --glass-card: linear-gradient(135deg, #ffffff1f, #ffffff08);
+    --neu-rim: #ffffff26;
+    --neu-dip: #00000030;
+}
+
+.neu {
+    border: 1px solid var(--glass-border);
+    box-shadow:
+        0 0 .3rem var(--shadow-dark),
+        5px 5px .5rem var(--shadow-light),
+        5px 5px .6rem var(--shadow-dark),
+        inset 1px 1px var(--neu-rim),
+        inset -1px -1px var(--neu-rim),
+        inset 4px 4px .2rem var(--neu-dip);
+}
+
+.neu-glass {
+    background: var(--glass-card);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+}
