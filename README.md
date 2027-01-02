@@ -13,13 +13,13 @@ A log book for students on industrial attachment. Write what you did and what yo
 
 ## What it does
 
-- Shows every week of your attachment at a glance: written, missed or still ahead
+- Shows one week at a time. Swipe or use the arrows to move between weeks
 - Sets itself up for any start date, length, university and degree
 - Builds the cover page with your crest and company logo
 - Prints A4 pages, and lets you edit text straight on the page
 - Copies into Word and Google Docs, or exports a spreadsheet
 - Saves a backup file you can open on another device
-- Works on phones, with light and dark mode
+- Works on phones and laptops
 
 Everything is saved in your own browser. Nothing is uploaded. It opens with demo data, and every person and company in it is made up.
 

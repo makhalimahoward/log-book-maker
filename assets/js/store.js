@@ -8,7 +8,6 @@
 // Same keys as version 1, so nobody's saved log book is lost
 const LOGS_KEY = "hm_log_book_data_v5";
 const SETUP_KEY = "hm_cover_settings_v1";
-const THEME_KEY = "hm_theme";
 
 // ===================== DATES =====================
 const DAY = 86400000;
@@ -102,7 +101,7 @@ const store = {
       workDone: e.work,
       comments: e.learn,
       timestamp: i,
-    }));
+    })).filter((l) => toUTC(l.date) <= todayUTC());
     this.sort();
   },
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
@@ -20,8 +20,8 @@
     <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/book.css">
     <script>
-        /* Set the theme before anything is drawn, so the page never flashes the wrong colour */
-        try { document.documentElement.dataset.theme = localStorage.getItem("hm_theme") === "dark" ? "dark" : "light"; if (sessionStorage.getItem("lbm_seen")) document.documentElement.classList.add("seen"); } catch (e) { }
+        /* Skip the loading logo when it has already played in this tab */
+        try { if (sessionStorage.getItem("lbm_seen")) document.documentElement.classList.add("seen"); } catch (e) { }
     </script>
 </head>
 
@@ -51,16 +51,17 @@
         <header class="banner no-print">
             <div class="banner-top">
                 <p class="wordmark"><svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><g class="mark-page" stroke-linejoin="round" stroke-width="5"><path class="m-left" d="M36 90V54L9 36V72Z"/><g class="m-turn"><path class="m-right" d="M36 90V54L86 9V45Z"/><path class="m-lines" d="M46 57L76 30M46 69L76 42" fill="none" stroke-width="3.4" stroke-linecap="round"/></g></g></svg><span>Log Book <b>Maker</b></span></p>
-                <button class="banner-icon" data-act="theme" aria-label="Switch between light and dark"><i class="ri-moon-line"></i></button>
+                <button class="all-weeks" data-act="weeks"><i class="ri-layout-grid-line"></i>All weeks</button>
             </div>
             <div class="banner-main">
-                <div class="banner-say">
+                <button class="step" data-step="-1" aria-label="Previous week"><i class="ri-arrow-left-s-line"></i></button>
+                <div class="banner-say" aria-live="polite">
                     <h1 id="hero-title"></h1>
                     <p id="hero-sub"></p>
                 </div>
-                <dl class="stats" id="stats"></dl>
+                <button class="step" data-step="1" aria-label="Next week"><i class="ri-arrow-right-s-line"></i></button>
             </div>
-            <div class="weeks" id="weeks" role="group" aria-label="Pick a week"></div>
+            <div class="track" id="track" aria-hidden="true"></div>
         </header>
 
         <main class="panel">
@@ -72,38 +73,21 @@
                     <p><b>This is a demo.</b> Alex and every client here are made up. Look around, then start your own.</p>
                     <button class="btn btn-blue" data-act="fresh">Start my log book</button>
                 </div>
-                <div class="tools">
-                    <label class="search"><i class="ri-search-line"></i><input type="search" id="search" placeholder="Search your entries" aria-label="Search your entries"></label>
-                    <div class="chips" id="chips" role="group" aria-label="Filter by role"></div>
-                    <button class="btn btn-blue tools-new" data-act="new"><i class="ri-add-line"></i>New entry</button>
-                </div>
                 <div id="list" class="list"></div>
             </section>
 
             <!-- ===== LOG BOOK ===== -->
             <section class="view" id="view-book" aria-label="Log book" hidden>
-                <div class="tools book-tools no-print">
-                    <label class="pick"><span>Show</span><select id="book-week"></select></label>
-                    <label class="pick"><span>Font</span><select id="opt-font">
-                            <option value="times">Times New Roman</option>
-                            <option value="arial">Arial</option>
-                            <option value="courier">Courier</option>
-                        </select></label>
-                    <label class="pick"><span>Signatures</span><select id="opt-signature">
-                            <option value="last">Last page</option>
-                            <option value="every">Every week</option>
-                            <option value="none">None</option>
-                        </select></label>
-                    <label class="pick pick-range"><span>Margin</span><input type="range" id="opt-margin" min="40" max="100" step="2"></label>
-                    <label class="switch"><input type="checkbox" id="opt-empty"><i></i><span>Empty weeks</span></label>
+                <div class="tools no-print">
+                    <p class="hint"><i class="ri-edit-line"></i>Tap text to edit</p>
                     <div class="format" role="group" aria-label="Text style">
                         <button data-format="bold" aria-label="Bold"><i class="ri-bold"></i></button>
                         <button data-format="italic" aria-label="Italic"><i class="ri-italic"></i></button>
                         <button data-format="underline" aria-label="Underline"><i class="ri-underline"></i></button>
                     </div>
-                    <button class="btn btn-blue" data-act="print"><i class="ri-printer-line"></i>Print or save PDF</button>
+                    <button class="btn btn-clear neu neu-glass" data-act="options"><i class="ri-equalizer-line"></i>Options</button>
+                    <button class="btn btn-blue" data-act="print"><i class="ri-printer-line"></i>Print</button>
                 </div>
-                <p class="hint no-print"><i class="ri-edit-line"></i>Click or tap an entry on a page to change it. It saves by itself.</p>
                 <div class="desk" id="desk"></div>
             </section>
 
@@ -139,9 +123,7 @@
                             <label class="field wide"><span>Crest size</span><input type="range" data-set="crestSize" min="60" max="240" step="5"></label>
                         </fieldset>
                     </form>
-                    <aside class="cover-live" aria-label="Cover preview">
-                        <div class="sheet cover" id="cover-live"></div>
-                    </aside>
+                    <aside class="doc-live" id="doc-live" tabindex="0" aria-label="Your document so far"></aside>
                 </div>
             </section>
         </main>
@@ -169,10 +151,47 @@
                 <datalist id="roles"></datalist><datalist id="clients"></datalist>
             </div>
             <footer>
+                <button type="button" class="btn btn-delete" id="entry-delete" hidden><i class="ri-delete-bin-line"></i>Delete</button>
                 <button type="button" class="btn btn-clear" data-close>Cancel</button>
                 <button class="btn btn-blue"><i class="ri-check-line"></i>Save entry</button>
             </footer>
         </form>
+    </dialog>
+
+    <!-- ===== ALL WEEKS: jump to a week, or search ===== -->
+    <dialog class="dialog" id="dlg-weeks" aria-labelledby="weeks-title">
+        <header>
+            <div><h2 id="weeks-title">All weeks</h2><p id="weeks-sum"></p></div>
+            <button type="button" class="icon-btn" data-close aria-label="Close"><i class="ri-close-line"></i></button>
+        </header>
+        <div class="weeks-body">
+            <label class="search"><i class="ri-search-line"></i><input type="search" id="search" placeholder="Search your entries" aria-label="Search your entries"></label>
+            <div class="weeks" id="weeks"></div>
+            <div class="found" id="found" hidden></div>
+        </div>
+    </dialog>
+
+    <!-- ===== PAGE OPTIONS ===== -->
+    <dialog class="dialog dialog-small" id="dlg-options" aria-labelledby="options-title">
+        <header>
+            <div><h2 id="options-title">Page options</h2><p>How the printed book looks</p></div>
+            <button type="button" class="icon-btn" data-close aria-label="Close"><i class="ri-close-line"></i></button>
+        </header>
+        <div class="options">
+            <label>Pages to print<select id="book-week"></select></label>
+            <label>Font<select id="opt-font">
+                    <option value="times">Times New Roman</option>
+                    <option value="arial">Arial</option>
+                    <option value="courier">Courier</option>
+                </select></label>
+            <label>Signature lines<select id="opt-signature">
+                    <option value="last">Last page</option>
+                    <option value="every">Every week</option>
+                    <option value="none">None</option>
+                </select></label>
+            <label>Page margin<input type="range" id="opt-margin" min="40" max="100" step="2"></label>
+            <label class="switch">Print empty weeks too<input type="checkbox" id="opt-empty"><i></i></label>
+        </div>
     </dialog>
 
     <!-- ===== EXPORT ===== -->

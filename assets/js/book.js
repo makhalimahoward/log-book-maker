@@ -63,7 +63,7 @@ function weekSheetHTML([w, logs], signed) {
 
   // The gap rows repeat on every printed page, which keeps the margins when a long week runs over
   return `
-    <section class="sheet">
+    <section class="sheet" data-sheet="${w}">
       <table class="week-table">
         <colgroup><col class="col-date"><col class="col-work"><col class="col-learn"></colgroup>
         <thead>

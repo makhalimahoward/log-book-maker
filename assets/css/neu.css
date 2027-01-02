@@ -11,7 +11,8 @@
 /* ========== 2. REMIX ICONS, only the ones used here. To add one, subset the font again ========== */
 [class^="ri-"], [class*=" ri-"] { font-family: "remixicon" !important; font-style: normal; font-weight: 400; line-height: 1; -webkit-font-smoothing: antialiased; }
 .ri-add-line::before { content: "\ea13"; }
-.ri-arrow-left-line::before { content: "\ea60"; }
+.ri-arrow-left-s-line::before { content: "\ea64"; }
+.ri-arrow-right-s-line::before { content: "\ea6e"; }
 .ri-bold::before { content: "\ead1"; }
 .ri-book-open-line::before { content: "\eadb"; }
 .ri-building-2-line::before { content: "\eb09"; }
@@ -22,6 +23,7 @@
 .ri-delete-bin-line::before { content: "\ec2a"; }
 .ri-download-cloud-2-line::before { content: "\ec56"; }
 .ri-edit-line::before { content: "\ec86"; }
+.ri-equalizer-line::before { content: "\ec9d"; }
 .ri-eraser-line::before { content: "\ec9f"; }
 .ri-file-copy-line::before { content: "\ecd5"; }
 .ri-file-excel-2-line::before { content: "\ecdd"; }
@@ -32,14 +34,13 @@
 .ri-id-card-line::before { content: "\f4e8"; }
 .ri-image-line::before { content: "\ee4b"; }
 .ri-italic::before { content: "\ee6b"; }
+.ri-layout-grid-line::before { content: "\ee90"; }
 .ri-lock-line::before { content: "\eece"; }
-.ri-moon-line::before { content: "\ef75"; }
 .ri-pencil-line::before { content: "\efe0"; }
 .ri-printer-line::before { content: "\f029"; }
 .ri-quill-pen-line::before { content: "\f04a"; }
 .ri-search-line::before { content: "\f0d1"; }
 .ri-share-forward-line::before { content: "\f0fd"; }
-.ri-sun-line::before { content: "\f1bf"; }
 .ri-underline::before { content: "\f244"; }
 .ri-upload-cloud-2-line::before { content: "\f24c"; }
 .ri-user-3-line::before { content: "\f256"; }
@@ -52,15 +53,6 @@
     --glass-card: linear-gradient(135deg, #ffffff8c, #ffffff26);
     --neu-rim: #fff;
     --neu-dip: #00000010;
-}
-
-[data-theme="dark"] {
-    --shadow-light: #3c64a040;
-    --shadow-dark: #00000088;
-    --glass-border: #ffffff14;
-    --glass-card: linear-gradient(135deg, #ffffff1f, #ffffff08);
-    --neu-rim: #ffffff26;
-    --neu-dip: #00000030;
 }
 
 .neu {

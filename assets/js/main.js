@@ -6,7 +6,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-const ui = { view: "entries", week: 0, role: "", search: "", bookWeek: 0, editing: null };
+// week is the one on screen: 1 to the last week, or 0 for entries outside the attachment dates
+const ui = { view: "entries", week: 1, bookWeek: 0, editing: null };
 
 // ===================== TOAST, WITH UNDO =====================
 let toastTimer;
@@ -25,121 +26,156 @@ function save() {
   return false;
 }
 
-// ===================== BANNER =====================
-function drawBanner() {
-  const { setup, logs } = store;
-  const now = store.currentWeek();
-  const map = store.byWeek();
-  const total = setup.totalWeeks;
-  const written = [...map.keys()].filter(Boolean).length;
-  // A week only counts as missed once it is over
-  let missed = 0;
-  for (let w = 1; w < Math.min(now, total + 1); w++) if (!map.has(w)) missed++;
+// ===================== WEEKS: one on screen at a time =====================
+const weekOrder = () => [...Array.from({ length: store.setup.totalWeeks }, (_, i) => i + 1), ...(store.byWeek().has(0) ? [0] : [])];
+const thisWeek = () => Math.max(1, Math.min(store.currentWeek(), store.setup.totalWeeks));
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
+function weekState(w, map) {
+  if (map.has(w)) return "written";
+  return w < store.currentWeek() ? "missed" : "ahead";
+}
+
+// Slides to a week. The new one comes in from the side you are moving towards
+function goWeek(w) {
+  const order = weekOrder();
+  const from = order.indexOf(ui.week);
+  const to = order.indexOf(w);
+  if (to < 0) return;
+  ui.week = w;
+  drawBanner();
+  drawWeek();
+  $(".panel").scrollTo({ top: 0 });
+  const side = Math.sign(to - from);
+  if (side && !calm.matches) {
+    [$("#list"), $(".banner-say")].forEach((el) => el.animate([{ transform: `translateX(${side * 70}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" }));
+  }
+}
+
+function stepWeek(step) {
+  const order = weekOrder();
+  const next = order[order.indexOf(ui.week) + step];
+  if (next !== undefined) goWeek(next);
+}
+
+function drawBanner() {
+  const { setup } = store;
+  const map = store.byWeek();
+  const written = [...map.keys()].filter(Boolean).length;
   const title = $("#hero-title");
   const sub = $("#hero-sub");
+
   if (ui.view === "book") {
     title.textContent = "Your log book";
-    sub.textContent = written ? `${plural(written, "week")} written, ready to print` : "Write your first entry to fill the pages";
+    sub.textContent = written ? `${plural(written, "week")} written` : "Write your first entry to fill the pages";
   } else if (ui.view === "details") {
     title.textContent = "Your details";
     sub.textContent = "These go on the cover and set your week numbers";
-  } else if (!now) {
-    title.textContent = "Starting soon";
-    sub.textContent = `Week 1 begins on ${longDate(toUTC(setup.startDate))}`;
-  } else if (now > total) {
-    title.textContent = missed ? "Attachment finished" : "All done, every week written";
-    sub.textContent = missed ? `${plural(missed, "week")} still to fill in before you print` : "Your log book is ready to print";
   } else {
-    const count = (map.get(now) || []).length;
-    title.textContent = `Week ${now} of ${total}`;
-    sub.textContent = count ? `${plural(count, "entry", "entries")} this week so far` : "Nothing written this week yet";
+    const order = weekOrder();
+    if (!order.includes(ui.week)) ui.week = thisWeek();
+    title.textContent = ui.week ? `Week ${ui.week}` : "Other dates";
+    sub.textContent = ui.week ? store.weekLabel(ui.week) : "Outside your attachment period";
+    const at = order.indexOf(ui.week);
+    $('[data-step="-1"]').disabled = at === 0;
+    $('[data-step="1"]').disabled = at === order.length - 1;
+    $("#track").innerHTML = order.map((w) => `<i class="${weekState(w, map)}${w === ui.week ? " on" : ""}"></i>`).join("");
   }
-
-  $("#stats").innerHTML = [[logs.length, logs.length === 1 ? "entry" : "entries"], [written, written === 1 ? "week written" : "weeks written"], [missed, missed === 1 ? "week missed" : "weeks missed"]]
-    .map(([n, label]) => `<div><dd>${n}</dd><dt>${label}</dt></div>`).join("");
-
-  $("#weeks").innerHTML = Array.from({ length: total }, (_, i) => {
-    const w = i + 1;
-    const count = (map.get(w) || []).length;
-    const state = count ? "written" : w < now ? "missed" : "ahead";
-    const label = `Week ${w}, ${store.weekLabel(w)}, ${count ? plural(count, "entry", "entries") : state === "missed" ? "missed" : "empty"}`;
-    return `<button class="wk ${state}${w === now ? " now" : ""}" style="--i:${i}" data-week="${w}" aria-pressed="${ui.week === w}" aria-label="${label}" title="${label}">${w}</button>`;
-  }).join("");
-  // Even rows: one row up to 28 weeks, then split equally
-  $("#weeks").style.setProperty("--cols", Math.ceil(total / Math.ceil(total / 28)));
-  $("#weeks").classList.toggle("many", total > 24);
 }
 
 // ===================== ENTRIES =====================
-const matches = (l) =>
-  (!ui.week || store.weekOf(l.date) === ui.week) &&
-  (!ui.role || l.role === ui.role) &&
-  (!ui.search || [l.date, l.client, l.role, l.workDone, l.comments].join(" ").toLowerCase().includes(ui.search));
-
-function drawChips() {
-  const count = new Map();
-  store.logs.forEach((l) => l.role && count.set(l.role, (count.get(l.role) || 0) + 1));
-  if (ui.role && !count.has(ui.role)) ui.role = "";
-  const list = [...count].sort((a, b) => b[1] - a[1]);
-  const chip = (role, label, n) => `<button class="chip" data-role="${esc(role)}" aria-pressed="${ui.role === role}">${esc(label)}<b>${n}</b></button>`;
-  $("#chips").innerHTML = list.length ? chip("", "All", store.logs.length) + list.map(([r, n]) => chip(r, r, n)).join("") : "";
-}
-
 function entryHTML(l) {
   const t = toUTC(l.date);
   return `
-    <article class="entry" data-id="${l.id}">
+    <article class="entry" data-id="${l.id}" data-edit="${l.id}">
       <time datetime="${toInput(l.date)}"><b>${say(t, { day: "numeric" })}</b>${say(t, { weekday: "short" })}</time>
       <div class="entry-in">
         <header>
           <h3>${esc(l.client)}</h3>
           ${l.role ? `<span class="tag">${esc(l.role)}</span>` : ""}
-          <div class="entry-acts">
-            <button class="icon-btn" data-edit="${l.id}" aria-label="Edit entry"><i class="ri-pencil-line"></i></button>
-            <button class="icon-btn" data-delete="${l.id}" aria-label="Delete entry"><i class="ri-delete-bin-line"></i></button>
-          </div>
+          <button class="icon-btn" data-edit="${l.id}" aria-label="Edit this entry"><i class="ri-pencil-line"></i></button>
         </header>
-        <div class="entry-cols">
-          <div><h4>Work done</h4><ul>${linesOf(l.workDone).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
-          <div><h4>What I learned</h4><ul class="ticked">${sentencesOf(l.comments).map((x) => `<li><i class="ri-check-line"></i>${esc(x)}</li>`).join("")}</ul></div>
-        </div>
+        <ul>${linesOf(l.workDone).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+        <ul class="ticked" aria-label="What I learned">${sentencesOf(l.comments).map((x) => `<li><i class="ri-check-line"></i>${esc(x)}</li>`).join("")}</ul>
       </div>
     </article>`;
 }
 
-const addBtn = (w, label = "Add entry") => `<button class="btn btn-clear neu neu-glass" data-add="${w}"><i class="ri-add-line"></i>${label}</button>`;
-
-function weekHTML(w, logs) {
-  const head = `<header class="week-head"><h2>${w ? `Week ${w}` : "Other dates"}</h2><p>${w ? store.weekLabel(w) : "Outside your attachment period"}</p>${w ? addBtn(w) : ""}</header>`;
-  return `<section class="week">${head}${logs.length ? logs.map(entryHTML).join("") : `<p class="nothing">Nothing written for this week.</p>`}</section>`;
+function drawWeek() {
+  const logs = store.byWeek().get(ui.week) || [];
+  const now = store.currentWeek();
+  const isNow = ui.week === now;
+  const add = (label, cls) => `<button class="btn ${cls}" data-act="new"><i class="ri-add-line"></i>${label}</button>`;
+  const back = ui.week !== thisWeek() ? `<button class="btn btn-clear" data-act="today">${now >= 1 && now <= store.setup.totalWeeks ? "Back to this week" : `Go to week ${thisWeek()}`}</button>` : "";
+  $("#list").innerHTML = logs.length
+    ? logs.map(entryHTML).join("") + `<div class="week-end">${ui.week ? add("Add entry", "btn-blue") : ""}${back}</div>`
+    : `<div class="empty">${$(".rail-logo").innerHTML}<h2>${isNow ? "Nothing written this week yet" : ui.week < now ? "Nothing was written this week" : "This week is still ahead"}</h2><p>What did you do, and what did you learn?</p><div class="week-end">${add("Write an entry", "btn-blue")}${back}</div></div>`;
 }
 
-function drawList() {
-  const found = store.logs.filter(matches);
-  const map = store.byWeek(found);
-  const filtering = ui.role || ui.search;
-  const now = store.currentWeek();
-  const last = Math.min(now, store.setup.totalWeeks);
-  let html = "";
+// Swipe on phones, arrow keys on laptops
+const swipe = { x: 0, y: 0, on: false };
+const weekView = $("#view-entries");
+weekView.addEventListener("touchstart", (e) => {
+  swipe.on = e.touches.length === 1;
+  swipe.x = e.touches[0].clientX;
+  swipe.y = e.touches[0].clientY;
+}, { passive: true });
+weekView.addEventListener("touchmove", (e) => {
+  if (!swipe.on) return;
+  const dx = e.touches[0].clientX - swipe.x;
+  const dy = e.touches[0].clientY - swipe.y;
+  $("#list").style.transform = Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) ? `translateX(${dx * 0.6}px)` : "";
+}, { passive: true });
+const endSwipe = (e) => {
+  if (!swipe.on) return;
+  swipe.on = false;
+  $("#list").style.transform = "";
+  const dx = e.changedTouches[0].clientX - swipe.x;
+  const dy = e.changedTouches[0].clientY - swipe.y;
+  if (e.type === "touchend" && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepWeek(dx < 0 ? 1 : -1);
+};
+weekView.addEventListener("touchend", endSwipe);
+weekView.addEventListener("touchcancel", endSwipe);
+document.addEventListener("keydown", (e) => {
+  if (ui.view !== "entries" || $("dialog[open]") || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === "ArrowLeft") stepWeek(-1);
+  if (e.key === "ArrowRight") stepWeek(1);
+});
 
-  if (ui.week) {
-    html = `<button class="back" data-week="${ui.week}"><i class="ri-arrow-left-line"></i>All weeks</button>` + weekHTML(ui.week, map.get(ui.week) || []);
-  } else if (!store.logs.length) {
-    html = `<div class="empty">${$(".rail-logo").innerHTML}<h2>Your first page is blank</h2><p>Write down what you did today and what you learned. Two minutes is enough.</p>${`<button class="btn btn-blue" data-act="new"><i class="ri-add-line"></i>Write the first entry</button>`}</div>`;
-  } else if (!found.length) {
-    html = `<div class="empty"><h2>No entries match</h2><p>Try another word or role.</p><button class="btn btn-clear neu neu-glass" data-act="clear">Clear the search</button></div>`;
-  } else {
-    // Newest week first, because that is the one being written. Missed weeks are one slim line each
-    const top = Math.max(last, ...map.keys());
-    for (let w = top; w >= 1; w--) {
-      const logs = map.get(w);
-      if (logs) html += weekHTML(w, logs);
-      else if (!filtering && w <= last) html += `<div class="gap-line${w === now ? " is-now" : ""}"><p><b>Week ${w}</b>${w === now ? "This week" : "Missed"}<span>${store.weekLabel(w)}</span></p>${addBtn(w, w === now ? "Write it" : "Fill it in")}</div>`;
-    }
-    if (map.has(0)) html += weekHTML(0, map.get(0));
-  }
-  $("#list").innerHTML = html;
+// ===================== ALL WEEKS AND SEARCH =====================
+function openWeeks() {
+  const map = store.byWeek();
+  const order = weekOrder();
+  const states = order.filter(Boolean).map((w) => weekState(w, map));
+  const count = (state) => states.filter((x) => x === state).length;
+  $("#weeks-sum").textContent = `${count("written")} written, ${count("missed")} missed`;
+  $("#weeks").innerHTML = order.map((w) => {
+    const state = weekState(w, map);
+    const label = w ? `Week ${w}, ${store.weekLabel(w)}, ${state === "ahead" ? "empty" : state}` : "Other dates";
+    return `<button class="wk ${state}" data-week="${w}" ${w === ui.week ? 'aria-current="true"' : ""} aria-label="${label}" title="${label}">${w || "…"}</button>`;
+  }).join("");
+  $("#search").value = "";
+  drawFound();
+  $("#dlg-weeks").showModal();
+}
+
+function drawFound() {
+  const q = $("#search").value.trim().toLowerCase();
+  $("#weeks").hidden = Boolean(q);
+  $("#found").hidden = !q;
+  if (!q) return;
+  const hits = store.logs.filter((l) => [l.date, l.client, l.role, l.workDone, l.comments].join(" ").toLowerCase().includes(q)).reverse();
+  $("#found").innerHTML = hits.length
+    ? hits.map((l) => `<button data-week="${store.weekOf(l.date)}" data-show="${l.id}"><b>${esc(l.client)}</b><span>${shortDate(toUTC(l.date))}</span><p>${esc(linesOf(l.workDone)[0] || "")}</p></button>`).join("")
+    : `<p class="nothing">No entries match.</p>`;
+}
+$("#search").addEventListener("input", drawFound);
+
+function showEntry(id) {
+  const card = $(`.entry[data-id="${id}"]`);
+  if (!card) return;
+  card.scrollIntoView({ block: "center" });
+  card.classList.add("fresh");
 }
 
 // ===================== LOG BOOK =====================
@@ -147,7 +183,15 @@ function fitPages() {
   // The pages are always true A4. On a small screen they are zoomed out to fit
   const fit = (box, max) => { if (box.clientWidth) box.style.setProperty("--zoom", Math.min(max, box.clientWidth / 794)); };
   fit($("#desk"), 1);
-  fit($(".cover-live"), 1);
+  fit($("#doc-live"), 1);
+}
+
+// The pages look the same on the desk and in the small preview next to the details
+function paintPages(box, html) {
+  box.dataset.font = store.setup.font;
+  box.style.setProperty("--margin", `${store.setup.pageMargin}px`);
+  box.innerHTML = html;
+  fitPages();
 }
 
 function drawBook() {
@@ -160,11 +204,7 @@ function drawBook() {
   $("#opt-signature").value = setup.signature;
   $("#opt-margin").value = setup.pageMargin;
   $("#opt-empty").checked = setup.emptyWeeks;
-  const desk = $("#desk");
-  desk.dataset.font = setup.font;
-  desk.style.setProperty("--margin", `${setup.pageMargin}px`);
-  desk.innerHTML = bookHTML(ui.bookWeek);
-  fitPages();
+  paintPages($("#desk"), bookHTML(ui.bookWeek));
 }
 
 // What is typed on a page goes back into the entry, so both views always agree
@@ -203,9 +243,9 @@ option("#opt-empty", "emptyWeeks", (el) => el.checked);
 $("#book-week").addEventListener("change", (e) => { ui.bookWeek = +e.target.value; drawBook(); });
 
 // ===================== DETAILS =====================
-function drawCover() {
-  $("#cover-live").innerHTML = coverHTML(store.setup);
-  fitPages();
+// The whole document, cover and written weeks, read only
+function drawDoc() {
+  paintPages($("#doc-live"), bookHTML().replaceAll('contenteditable="true"', ""));
 }
 
 function drawDetails() {
@@ -214,7 +254,7 @@ function drawDetails() {
     el.value = el.type === "date" ? toInput(v) : v;
   });
   $$("[data-clear]").forEach((b) => { b.hidden = !store.setup[b.dataset.clear]; });
-  drawCover();
+  drawDoc();
 }
 
 $("#setup").addEventListener("submit", (e) => e.preventDefault());
@@ -227,7 +267,7 @@ $("#setup").addEventListener("input", (e) => {
   if (key === "crestSize") v = +v;
   store.setup[key] = v;
   save();
-  drawCover();
+  drawDoc();
   drawBanner();
 });
 
@@ -270,11 +310,13 @@ function showWeekHint() {
 }
 $("#in-date").addEventListener("input", showWeekHint);
 
-function openEntry(log, week) {
+function openEntry(log) {
+  const week = ui.view === "entries" ? ui.week : 0;
   ui.editing = log ? log.id : null;
   const now = store.currentWeek();
   const date = log ? log.date : fromUTC(week && week !== now ? store.weekRange(week).start : todayUTC());
   $("#entry-title").textContent = log ? "Edit entry" : "New entry";
+  $("#entry-delete").hidden = !log;
   $("#in-date").value = toInput(date);
   $("#in-role").value = log ? log.role : "";
   $("#in-client").value = log ? log.client : store.setup.company;
@@ -307,15 +349,22 @@ $("#entry-form").addEventListener("submit", (e) => {
   if (Object.keys(sheet).length) log.sheet = sheet;
 
   store.logs = old ? store.logs.map((l) => (l === old ? log : l)) : [...store.logs, log];
-  ui.search = ui.role = $("#search").value = "";
-  if (ui.week && ui.week !== store.weekOf(log.date)) ui.week = 0;
+  ui.week = store.weekOf(log.date);
   const saved = save();
   $("#dlg-entry").close();
   drawAll();
   if (saved) toast(old ? "Entry updated" : "Entry saved");
   turnPage();
-  const card = $(`.entry[data-id="${log.id}"]`);
-  if (card) { card.scrollIntoView({ block: "center" }); card.classList.add("fresh"); }
+  showEntry(log.id);
+});
+
+$("#entry-delete").addEventListener("click", () => {
+  const undo = store.snapshot();
+  store.logs = store.logs.filter((l) => l.id !== ui.editing);
+  save();
+  $("#dlg-entry").close();
+  drawAll();
+  toast("Entry deleted", undo);
 });
 
 // The logo turns its page each time something is saved
@@ -339,18 +388,14 @@ function sure(title, message, yes) {
 }
 
 const hasOwnWork = () => store.logs.some((l) => !/^demo_/.test(l.id));
-const resetFilters = () => { Object.assign(ui, { week: 0, role: "", search: "", bookWeek: 0 }); $("#search").value = ""; };
+const resetFilters = () => Object.assign(ui, { week: thisWeek(), bookWeek: 0 });
 
 const actions = {
-  new: () => openEntry(null, ui.week),
+  new: () => openEntry(null),
+  today: () => goWeek(thisWeek()),
+  weeks: openWeeks,
+  options: () => $("#dlg-options").showModal(),
   export: () => $("#dlg-export").showModal(),
-  clear: () => { resetFilters(); drawAll(); },
-  theme: () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* not saved, still works */ }
-    drawTheme();
-  },
   print: () => { if (ui.view !== "book") { ui.bookWeek = 0; go("book"); } setTimeout(() => window.print(), 120); },
   docs: async () => toast(await copyRich(docsHTML(), plainText()) ? "Copied. Paste it in Word or Google Docs" : "This browser blocked copying"),
   copy: async () => {
@@ -409,26 +454,15 @@ document.addEventListener("click", (e) => {
     actions[el.dataset.act]();
   } else if (hit("[data-close]")) {
     hit("dialog").close();
+  } else if ((el = hit("[data-step]"))) {
+    stepWeek(+el.dataset.step);
   } else if ((el = hit("[data-week]"))) {
-    const w = +el.dataset.week;
-    ui.week = ui.week === w ? 0 : w;
-    drawBanner();
-    drawList();
-    $(".panel").scrollTo({ top: 0 });
-  } else if ((el = hit("[data-role]"))) {
-    ui.role = el.dataset.role;
-    drawChips();
-    drawList();
-  } else if ((el = hit("[data-add]"))) {
-    openEntry(null, +el.dataset.add);
+    el.closest("dialog").close();
+    if (ui.view !== "entries") go("entries");
+    goWeek(+el.dataset.week);
+    if (el.dataset.show) showEntry(el.dataset.show);
   } else if ((el = hit("[data-edit]"))) {
-    openEntry(store.logs.find((l) => l.id === el.dataset.edit));
-  } else if ((el = hit("[data-delete]"))) {
-    const undo = store.snapshot();
-    store.logs = store.logs.filter((l) => l.id !== el.dataset.delete);
-    save();
-    drawAll();
-    toast("Entry deleted", undo);
+    if (!String(getSelection())) openEntry(store.logs.find((l) => l.id === el.dataset.edit));
   } else if ((el = hit("[data-clear]"))) {
     store.setup[el.dataset.clear] = "";
     save();
@@ -438,48 +472,46 @@ document.addEventListener("click", (e) => {
   }
 });
 
-$("#search").addEventListener("input", (e) => { ui.search = e.target.value.trim().toLowerCase(); drawList(); });
-
 // ===================== MOVING BETWEEN VIEWS =====================
 function go(view) {
   if (location.hash !== `#${view}`) history.pushState(null, "", `#${view}`);
   show();
 }
 
+const wantedView = () => (["book", "details"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "entries");
+
 function show() {
-  const want = location.hash.slice(1);
-  ui.view = ["entries", "book", "details"].includes(want) ? want : "entries";
+  ui.view = wantedView();
   document.body.dataset.view = ui.view;
   $$(".view").forEach((v) => { v.hidden = v.id !== `view-${ui.view}`; });
   $$("[data-go]").forEach((a) => (a.dataset.go === ui.view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   $(".panel").scrollTo({ top: 0 });
   window.scrollTo(0, 0);
   drawAll();
-}
-
-function drawTheme() {
-  const dark = document.documentElement.dataset.theme === "dark";
-  $(".banner-icon i").className = dark ? "ri-sun-line" : "ri-moon-line";
-  $('meta[name="theme-color"]').content = dark ? "#09132F" : "#F5F6FA";
+  // Open the book at the week you were just looking at, so the entries are right there
+  if (ui.view === "book" && ui.came !== "book") $(`#desk [data-sheet="${ui.week}"]`)?.scrollIntoView();
+  ui.came = ui.view;
 }
 
 function drawAll() {
   $("#demo-note").hidden = !store.demo;
   drawBanner();
-  if (ui.view === "entries") { drawChips(); drawList(); }
+  if (ui.view === "entries") drawWeek();
   if (ui.view === "book") drawBook();
   if (ui.view === "details") drawDetails();
 }
 
-window.addEventListener("popstate", show);
-window.addEventListener("hashchange", show);
+// A browser can fire both of these for one click, so only the first one draws
+const follow = () => { if (wantedView() !== ui.view) show(); };
+window.addEventListener("popstate", follow);
+window.addEventListener("hashchange", follow);
 window.addEventListener("resize", fitPages);
 // Ctrl+P from any view prints the book, not the screen
 window.addEventListener("beforeprint", () => { if (ui.view !== "book") { ui.bookWeek = 0; drawBook(); } });
 
 // ===================== START =====================
 store.load();
-drawTheme();
+ui.week = thisWeek();
 show();
 setTimeout(() => {
   $("#intro").classList.add("gone");

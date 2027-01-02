@@ -41,4 +41,6 @@ const DEMO_ENTRIES = [
   { w: 10, d: 1, client: "Kopje Hardware", role: "Development", work: "Helped put the stock system live\nWatched the error log during the first day\nAnswered questions from the shop by phone", learn: "Going live needs a plan for when things go wrong. Staying calm helps the client stay calm." },
   { w: 11, d: 0, client: "Savanna Clinic", role: "Research", work: "Met the clinic administrator about a patient reminder system\nWrote down the privacy rules the system must follow", learn: "Learned that health information needs extra care. Security has to be part of the design from the start." },
   { w: 11, d: 2, client: "Savanna Clinic", role: "Development", work: "Drew wireframes for the reminder screens\nGot feedback and changed the layout twice", learn: "Changing a drawing takes minutes, changing code takes days." },
+  { w: 12, d: 0, client: "Savanna Clinic", role: "Development", work: "Built the reminder list page from the approved wireframes\nAdded a filter for today's appointments", learn: "Building is much faster when the design is already agreed." },
+  { w: 12, d: 1, client: "Mopane Softworks", role: "Technical Support", work: "Helped two staff members recover locked accounts\nUpdated the password guide", learn: "A clear guide means fewer support calls." },
 ];
